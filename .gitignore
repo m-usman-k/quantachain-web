@@ -1,0 +1,75 @@
+# Local docs / notes (never committed)
+.docs/
+
+# Environment & Secrets (never committed or pushed to git / VPS)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+serviceAccountKey*.json
+fcm-*.json
+firebase-*.json
+google-*.json
+.secrets/
+secrets/
+
+# Node / Next.js artifacts
+node_modules/
+.next/
+out/
+.build/
+build/
+.dist/
+dist/
+next-env.d.ts
+*.tsbuildinfo
+
+# Tooling & Test caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.eslintcache
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+.htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+
+# Logs / local data
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.logs/
+logs/
+*.sqlite3
+*.db
+
+# Generated data (reports, test artefacts)
+.var/
+var/
+.cache/
+cache/
+.tmp/
+tmp/
+.temp/
+temp/
+
+# Tests (local only, never committed or pushed to host/vps)
+.tests/
+tests/
