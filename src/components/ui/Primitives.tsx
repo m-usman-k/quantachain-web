@@ -28,13 +28,13 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 shadow-sm ${className}`}
+      className={`rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${className}`}
     >
       {(title || subtitle || action) && (
-        <header className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <header className="mb-3.5 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
           <div>
-            {title && <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{subtitle}</p>}
+            {title && <h2 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">{title}</h2>}
+            {subtitle && <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{subtitle}</p>}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </header>
@@ -238,10 +238,10 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-semibold disabled:opacity-50 ${
               danger
-                ? "bg-[var(--danger)] hover:opacity-90"
-                : "bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]"
+                ? "bg-[var(--danger)] text-white hover:opacity-90"
+                : "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)]"
             }`}
           >
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}

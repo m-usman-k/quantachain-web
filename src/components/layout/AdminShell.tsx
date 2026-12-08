@@ -64,7 +64,7 @@ export function AdminShell({
                 </Link>
                 <Link
                   href="/auth/login"
-                  className="rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+                  className="rounded-md bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)]"
                 >
                   Sign in as Admin
                 </Link>
