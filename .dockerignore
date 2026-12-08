@@ -1,6 +1,8 @@
 .git
 .github
 .docs
+.credentials
+credentials
 node_modules
 .next
 out
