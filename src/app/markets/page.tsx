@@ -1,17 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge, Card, DataState, StatusPill } from "@/components/ui/Primitives";
+import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import {
   marketApi,
   type AssetRow,
@@ -56,7 +48,7 @@ export default function MarketsPage() {
     try {
       const [assetRows, candleRes, indRes, depthRes] = await Promise.all([
         marketApi.assets(tab, 25),
-        marketApi.candles(symbol, interval, 96).catch(() => ({ candles: [], count: 0, symbol, interval })),
+        marketApi.candles(symbol, interval, 150).catch(() => ({ candles: [], count: 0, symbol, interval })),
         marketApi.indicators(symbol, interval).catch(() => null),
         marketApi.depth(symbol).catch(() => null),
       ]);
@@ -90,8 +82,8 @@ export default function MarketsPage() {
   const stale = wsStatus !== "live" || (lastEventAt ? isMarketStale(lastEventAt, nowMs) : false);
   const gapCount = detectCandleGaps(candles, interval);
 
-  const maxAskAmt = Math.max(...(depth?.asks.slice(0, 8).map((a) => a.amount) ?? [1]), 0.0001);
-  const maxBidAmt = Math.max(...(depth?.bids.slice(0, 8).map((b) => b.amount) ?? [1]), 0.0001);
+  const maxAskAmt = Math.max(...(depth?.asks.slice(0, 10).map((a) => a.amount) ?? [1]), 0.0001);
+  const maxBidAmt = Math.max(...(depth?.bids.slice(0, 10).map((b) => b.amount) ?? [1]), 0.0001);
 
   return (
     <AppShell title="Markets">
@@ -104,7 +96,7 @@ export default function MarketsPage() {
                   key={s}
                   type="button"
                   onClick={() => setSymbol(s)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`rounded px-3 py-1.5 text-xs font-bold transition-colors ${
                     symbol === s
                       ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
                       : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
@@ -146,17 +138,10 @@ export default function MarketsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <StatusPill
-              status={wsStatus === "live" && !stale ? "live" : wsStatus === "connecting" ? "connecting" : "stale"}
-              label={wsStatus === "live" && !stale ? "Feed Live" : "Feed Stale / Offline"}
-            />
-            {lastEventAt && (
-              <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
-                {formatUtcDate(lastEventAt)}
-              </span>
-            )}
-          </div>
+          <StatusPill
+            status={wsStatus === "live" && !stale ? "live" : wsStatus === "connecting" ? "connecting" : "stale"}
+            label={wsStatus === "live" && !stale ? "Stream Live" : "Stream Offline"}
+          />
         </div>
 
         {wsStatus === "degraded" && (
@@ -176,18 +161,17 @@ export default function MarketsPage() {
           />
         )}
 
-        {/* 2-Column Binance Exchange Grid: Chart (8 cols) + Stacked Order Book (4 cols) */}
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-8">
             <Card
-              title={`${symbol}/USDT Chart`}
+              title={`${symbol}/USDT Candlestick Chart`}
               subtitle={
                 latestCandle
-                  ? `Candle: ${latestCandle.closed ? "Closed / Final" : "Open / In-Progress"} · ${formatUtcDate(latestCandle.t)}`
-                  : "Observed exchange candles"
+                  ? `${latestCandle.closed ? "Closed" : "Open"} · ${formatUtcDate(latestCandle.t)}`
+                  : undefined
               }
               action={
-                <div className="flex flex-wrap gap-1 rounded-md bg-[var(--bg-elevated)] p-0.5">
+                <div className="flex flex-wrap gap-1 rounded bg-[var(--bg-elevated)] p-0.5">
                   {INTERVALS.map((iv) => (
                     <button
                       key={iv}
@@ -206,55 +190,17 @@ export default function MarketsPage() {
               }
             >
               {loading ? (
-                <DataState state="loading" title="Loading candle series…" />
+                <DataState state="loading" title="Loading candles…" />
               ) : candles.length === 0 ? (
                 <DataState state="empty" title="No candles stored for this interval" onRetry={() => void load()} />
               ) : (
-                <div className="h-[340px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={candles}>
-                      <defs>
-                        <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#0ECB81" stopOpacity={0.28} />
-                          <stop offset="95%" stopColor="#0ECB81" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                      <XAxis
-                        dataKey="t"
-                        tickFormatter={(v) => String(v).slice(11, 16)}
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                      />
-                      <YAxis
-                        domain={["auto", "auto"]}
-                        tickFormatter={(v) => `$${Number(v).toLocaleString()}`}
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        width={76}
-                        orientation="right"
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "var(--bg-elevated)",
-                          borderColor: "var(--border-strong)",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Area type="monotone" dataKey="c" stroke="#0ECB81" fill="url(#priceFill)" strokeWidth={2} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
+                <CandlestickChart candles={candles} height={380} />
               )}
             </Card>
           </div>
 
-          {/* Stacked Binance Order Book (Red Asks Top -> Mid Spread -> Green Bids Bottom) */}
           <div className="lg:col-span-4">
-            <Card
-              title="Order Book"
-              subtitle={depth ? `${depth.pair} · ${depth.source}` : "Live exchange depth"}
-            >
+            <Card title="Order Book" subtitle={depth ? `${depth.pair} · ${depth.source}` : undefined}>
               {!depth ? (
                 <DataState state="empty" title="Order book depth unavailable" />
               ) : (
@@ -265,10 +211,9 @@ export default function MarketsPage() {
                     <span className="text-right">Total</span>
                   </div>
 
-                  {/* Asks (Red) */}
                   <div className="space-y-0.5">
                     {depth.asks
-                      .slice(0, 8)
+                      .slice(0, 10)
                       .reverse()
                       .map((a, i) => {
                         const pct = Math.min(100, (a.amount / maxAskAmt) * 100);
@@ -288,7 +233,6 @@ export default function MarketsPage() {
                       })}
                   </div>
 
-                  {/* Mid Price / Spread Divider */}
                   <div className="flex items-center justify-between border-y border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1.5">
                     <span className="text-sm font-bold text-[var(--accent-text)]">
                       {formatCurrency(depth.mid ?? displayPrice)}
@@ -298,9 +242,8 @@ export default function MarketsPage() {
                     </span>
                   </div>
 
-                  {/* Bids (Green) */}
                   <div className="space-y-0.5">
-                    {depth.bids.slice(0, 8).map((b, i) => {
+                    {depth.bids.slice(0, 10).map((b, i) => {
                       const pct = Math.min(100, (b.amount / maxBidAmt) * 100);
                       return (
                         <div key={i} className="relative grid grid-cols-3 items-center px-1.5 py-0.5">
@@ -323,7 +266,6 @@ export default function MarketsPage() {
           </div>
         </div>
 
-        {/* Technical Indicators Strip */}
         <Card
           title="Technical Indicators"
           subtitle={`${symbol}/USDT · ${interval}`}
@@ -339,23 +281,23 @@ export default function MarketsPage() {
             <DataState state="empty" title="Indicators unavailable" />
           ) : (
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
-              <div className="rounded-md bg-[var(--bg-elevated)] p-2.5">
+              <div className="rounded bg-[var(--bg-elevated)] p-2.5">
                 <div className="text-[var(--text-muted)]">RSI (14)</div>
                 <div className="mt-1 tabular-nums text-sm font-semibold">{indicators.indicators.rsi_14?.toFixed(2) ?? "—"}</div>
               </div>
-              <div className="rounded-md bg-[var(--bg-elevated)] p-2.5">
+              <div className="rounded bg-[var(--bg-elevated)] p-2.5">
                 <div className="text-[var(--text-muted)]">SMA (20)</div>
                 <div className="mt-1 tabular-nums text-sm font-semibold">{formatCurrency(indicators.indicators.sma_20)}</div>
               </div>
-              <div className="rounded-md bg-[var(--bg-elevated)] p-2.5">
+              <div className="rounded bg-[var(--bg-elevated)] p-2.5">
                 <div className="text-[var(--text-muted)]">EMA (50)</div>
                 <div className="mt-1 tabular-nums text-sm font-semibold">{formatCurrency(indicators.indicators.ema_50)}</div>
               </div>
-              <div className="rounded-md bg-[var(--bg-elevated)] p-2.5">
+              <div className="rounded bg-[var(--bg-elevated)] p-2.5">
                 <div className="text-[var(--text-muted)]">MACD Line</div>
                 <div className="mt-1 tabular-nums text-sm font-semibold">{indicators.indicators.macd_line?.toFixed(4) ?? "—"}</div>
               </div>
-              <div className="rounded-md bg-[var(--bg-elevated)] p-2.5">
+              <div className="rounded bg-[var(--bg-elevated)] p-2.5">
                 <div className="text-[var(--text-muted)]">24h Volatility</div>
                 <div className="mt-1 tabular-nums text-sm font-semibold">
                   {indicators.indicators.volatility_24h_pct !== null && indicators.indicators.volatility_24h_pct !== undefined
@@ -367,10 +309,8 @@ export default function MarketsPage() {
           )}
         </Card>
 
-        {/* Binance Markets Table */}
         <Card
           title="All Tracked Markets"
-          subtitle="Click any row to load chart and order book"
           action={
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -379,7 +319,7 @@ export default function MarketsPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search coin…"
                 aria-label="Filter assets"
-                className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs"
+                className="rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs"
               />
               <div className="flex gap-1 border-b border-[var(--border-subtle)]">
                 {TABS.map((t) => (
