@@ -79,7 +79,7 @@ export default function AdminSourcesPage() {
                         <button
                           type="button"
                           onClick={() => void marketApi.toggleSource(s.name, !s.enabled).then(() => load())}
-                          className="rounded border border-[var(--border-strong)] px-2 py-1 hover:bg-[var(--bg-hover)]"
+                          className="sp-btn-secondary px-2.5 py-1 text-xs"
                         >
                           {s.enabled ? "Disable" : "Enable"}
                         </button>
@@ -121,14 +121,14 @@ export default function AdminSourcesPage() {
                           <button
                             type="button"
                             onClick={() => void (j.paused ? adminApi.resumeJob(j.name) : adminApi.pauseJob(j.name)).then(() => load())}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 hover:bg-[var(--bg-hover)]"
+                            className="sp-btn-secondary px-2.5 py-1 text-xs"
                           >
                             {j.paused ? "Resume" : "Pause"}
                           </button>
                           <button
                             type="button"
                             onClick={() => void adminApi.runJob(j.name).then(() => load())}
-                            className="rounded bg-[var(--accent-primary)] px-2 py-1 text-white hover:bg-[var(--accent-hover)]"
+                            className="sp-btn-primary px-2.5 py-1 text-xs"
                           >
                             Run Now
                           </button>

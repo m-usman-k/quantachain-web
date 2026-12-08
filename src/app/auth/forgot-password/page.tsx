@@ -46,11 +46,11 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-lg">
-        <div className="mb-4 flex items-center gap-2">
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="sp-card w-full max-w-md p-7">
+        <div className="mb-4 flex items-center gap-2.5">
           <KeyRound className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
-          <h1 className="text-lg font-semibold">Account Recovery</h1>
+          <h1 className="font-display text-xl font-bold">Account Recovery</h1>
         </div>
         <p className="mb-4 text-xs text-[var(--text-muted)]">
           Single-use expiring recovery token; successful recovery revokes prior sessions.
@@ -79,13 +79,13 @@ export default function ForgotPasswordPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm"
+                className="sp-input mt-1 w-full px-3.5 py-2.5 text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+              className="sp-btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               Request recovery token
@@ -105,7 +105,7 @@ export default function ForgotPasswordPage() {
                 required
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 font-mono text-sm"
+                className="sp-input mt-1 w-full px-3.5 py-2.5 font-mono text-sm"
               />
             </div>
             <div>
@@ -119,13 +119,13 @@ export default function ForgotPasswordPage() {
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm"
+                className="sp-input mt-1 w-full px-3.5 py-2.5 text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+              className="sp-btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               Reset password

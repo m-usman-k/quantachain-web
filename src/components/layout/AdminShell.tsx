@@ -10,11 +10,11 @@ import {
   Database,
   FileSearch,
   Lock,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Card, DataState } from "@/components/ui/Primitives";
+import { QuantaChainMark } from "@/components/brand/QuantaChainLogo";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Health", Icon: Activity },
@@ -56,16 +56,10 @@ export function AdminShell({
                 cannot access administrative controls.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link
-                  href="/"
-                  className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                >
+                <Link href="/" className="sp-btn-secondary px-4 py-2 text-xs">
                   Return to Dashboard
                 </Link>
-                <Link
-                  href="/auth/login"
-                  className="rounded-md bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)]"
-                >
+                <Link href="/auth/login" className="sp-btn-primary px-4 py-2 text-xs">
                   Sign in as Admin
                 </Link>
               </div>
@@ -77,16 +71,19 @@ export function AdminShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:flex-row">
-      <aside className="w-full border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-64 lg:border-b-0 lg:border-r">
-        <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-          <div className="flex items-center gap-2 font-semibold">
-            <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>Admin Console</span>
+    <div className="flex min-h-screen flex-col text-[var(--text-primary)] lg:flex-row">
+      <aside
+        className="w-full border-b border-[var(--border-subtle)] lg:w-64 lg:border-b-0 lg:border-r"
+        style={{ background: "var(--gradient-rail)" }}
+      >
+        <div className="flex h-[76px] items-center justify-between border-b border-[var(--border-subtle)] px-5">
+          <div className="flex items-center gap-2.5 font-semibold">
+            <QuantaChainMark size={26} />
+            <span className="font-display text-sm">Admin Console</span>
           </div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+            className="inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             App
@@ -100,7 +97,7 @@ export function AdminShell({
               <Link
                 key={href}
                 href={href}
-                className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+                className={`flex shrink-0 items-center gap-2.5 rounded-[12px] px-3.5 py-2.5 text-sm font-medium transition-colors ${
                   active
                     ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
@@ -114,10 +111,10 @@ export function AdminShell({
         </nav>
       </aside>
 
-      <div className="min-w-0 flex-1 p-4 sm:p-6">
+      <div className="min-w-0 flex-1 p-5 sm:p-8">
         <header className="mb-6 border-b border-[var(--border-subtle)] pb-4">
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">{title}</h1>
-          {subtitle && <p className="mt-1 text-xs text-[var(--text-muted)]">{subtitle}</p>}
+          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">{title}</h1>
+          {subtitle && <p className="sp-mono mt-1 text-xs text-[var(--text-muted)]">{subtitle}</p>}
         </header>
         {children}
       </div>

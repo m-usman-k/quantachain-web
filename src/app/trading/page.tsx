@@ -15,10 +15,19 @@ import {
   type TradingCapabilities,
 } from "@/modules/trading/api";
 import { ApiError } from "@/lib/api-client";
+import {
+  baseSymbolFromPair,
+  fetchBinanceDepth,
+  fetchBinanceKlines,
+  useBinanceDepth,
+  useBinanceKline,
+  useBinanceTickers,
+} from "@/lib/binance";
 import { formatCompact, formatCurrency, formatNumber, formatPercent, formatUtcDate, isQuoteStale } from "@/lib/format";
 import { validatePaperOrder } from "@/lib/validators";
 
 const INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
+const TRADING_PAIRS = ["BTC", "ETH"] as const;
 
 export default function TradingPage() {
   const [capabilities, setCapabilities] = useState<TradingCapabilities | null>(null);
@@ -27,7 +36,7 @@ export default function TradingPage() {
   const [orders, setOrders] = useState<OrderOut[]>([]);
   const [fills, setFills] = useState<FillOut[]>([]);
   const [candles, setCandles] = useState<CandleOut[]>([]);
-  const [depth, setDepth] = useState<MarketDepthOut | null>(null);
+  const [initialDepth, setInitialDepth] = useState<MarketDepthOut | null>(null);
   const [interval, setInterval] = useState<(typeof INTERVALS)[number]>("1h");
   const [bottomTab, setBottomTab] = useState<"positions" | "orders" | "fills" | "equity">("positions");
   const [symbol, setSymbol] = useState<"BTC" | "ETH">("BTC");
@@ -47,17 +56,32 @@ export default function TradingPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const param = new URLSearchParams(window.location.search).get("symbol");
+      if (param) {
+        const cleaned = baseSymbolFromPair(param);
+        if (cleaned === "BTC" || cleaned === "ETH") {
+          setSymbol(cleaned);
+        }
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
   const loadMarket = useCallback(async () => {
-    const [cRes, dRes] = await Promise.all([
-      marketApi.candles(symbol, interval, 120).catch(() => ({ candles: [] })),
-      marketApi.depth(symbol).catch(() => null),
+    const [cRows, dRes] = await Promise.all([
+      fetchBinanceKlines(symbol, interval, 150).catch(async () => {
+        const fallback = await marketApi.candles(symbol, interval, 120).catch(() => ({ candles: [] }));
+        return fallback.candles ?? [];
+      }),
+      fetchBinanceDepth(symbol, 20).catch(() => marketApi.depth(symbol).catch(() => null)),
     ]);
-    setCandles(cRes.candles ?? []);
-    setDepth(dRes);
+    setCandles(cRows);
+    setInitialDepth(dRes);
   }, [symbol, interval]);
 
   const load = useCallback(async () => {
@@ -91,10 +115,17 @@ export default function TradingPage() {
     void loadMarket();
   }, [loadMarket]);
 
-  const quoteStale = portfolio ? isQuoteStale(portfolio.updated_at, nowMs) : true;
+  const { liveCandle, status: klineWsStatus, lastEventAt: klineEventAt } = useBinanceKline(symbol, interval);
+  const { depth: wsDepth } = useBinanceDepth(symbol, 20);
+  const { tickers: wsTickers, lastEventAt: tickerEventAt } = useBinanceTickers([...TRADING_PAIRS]);
+
+  const depth = wsDepth ?? initialDepth;
+  const activeQuoteAt = klineEventAt ?? tickerEventAt ?? portfolio?.updated_at;
+  const quoteStale = activeQuoteAt ? isQuoteStale(activeQuoteAt, nowMs) : true;
   const activePosition = portfolio?.positions.find((p) => p.symbol === symbol);
-  const latestCandle = candles[candles.length - 1];
-  const lastPrice = depth?.mid ?? latestCandle?.c ?? activePosition?.current_price;
+  const latestCandle = liveCandle ?? candles[candles.length - 1];
+  const lastPrice =
+    liveCandle?.c ?? wsTickers[symbol]?.price ?? depth?.mid ?? latestCandle?.c ?? activePosition?.current_price;
 
   const handlePercentPreset = (pct: number) => {
     if (!portfolio) return;
@@ -199,10 +230,10 @@ export default function TradingPage() {
         )}
 
         {/* Pair Ticker + Virtual Equity Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs">
+        <div className="sp-card flex flex-wrap items-center justify-between gap-4 px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-5">
             <div className="flex gap-1">
-              {(["BTC", "ETH"] as const).map((s) => (
+              {TRADING_PAIRS.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -219,6 +250,9 @@ export default function TradingPage() {
             </div>
             <span className="tabular-nums text-base font-bold text-[var(--accent-text)]">
               {formatCurrency(lastPrice)}
+            </span>
+            <span className="text-[11px] text-[var(--text-muted)]">
+              {klineWsStatus === "live" ? "Binance Live" : "Connecting"}
             </span>
           </div>
 
@@ -241,7 +275,7 @@ export default function TradingPage() {
               <button
                 type="button"
                 onClick={() => setResetOpen(true)}
-                className="rounded border border-[var(--border-strong)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                className="sp-btn-secondary px-3 py-1.5 text-[11px]"
               >
                 Reset Balance
               </button>
@@ -252,7 +286,7 @@ export default function TradingPage() {
         {/* 3-Column Binance Spot Terminal: Order Book (3) | Candlestick Chart (6) | Order Ticket (3) */}
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-3">
-            <Card title="Order Book" subtitle={depth ? depth.pair : undefined}>
+            <Card title="Order Book" subtitle={depth ? `${depth.pair} · ${depth.source}` : undefined}>
               {!depth ? (
                 <DataState state="empty" title="Order book unavailable" />
               ) : (
@@ -267,7 +301,14 @@ export default function TradingPage() {
                       .slice(0, 7)
                       .reverse()
                       .map((a, i) => (
-                        <div key={i} className="relative grid grid-cols-3 px-1 py-0.5">
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => {
+                            if (orderType === "limit") setLimitPrice(String(a.price));
+                          }}
+                          className="relative grid w-full grid-cols-3 px-1 py-0.5 text-left hover:bg-[var(--bg-hover)]/40"
+                        >
                           <span
                             className="pointer-events-none absolute inset-y-0 right-0 bg-[var(--danger-soft)]"
                             style={{ width: `${Math.min(100, (a.amount / maxAskAmt) * 100)}%` }}
@@ -275,7 +316,7 @@ export default function TradingPage() {
                           <span className="relative text-[var(--danger)]">{formatCurrency(a.price)}</span>
                           <span className="relative text-right">{a.amount.toFixed(4)}</span>
                           <span className="relative text-right text-[var(--text-muted)]">{formatCompact(a.price * a.amount)}</span>
-                        </div>
+                        </button>
                       ))}
                   </div>
                   <div className="border-y border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-1 text-center font-bold text-[var(--accent-text)]">
@@ -283,7 +324,14 @@ export default function TradingPage() {
                   </div>
                   <div className="space-y-0.5">
                     {depth.bids.slice(0, 7).map((b, i) => (
-                      <div key={i} className="relative grid grid-cols-3 px-1 py-0.5">
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          if (orderType === "limit") setLimitPrice(String(b.price));
+                        }}
+                        className="relative grid w-full grid-cols-3 px-1 py-0.5 text-left hover:bg-[var(--bg-hover)]/40"
+                      >
                         <span
                           className="pointer-events-none absolute inset-y-0 right-0 bg-[var(--accent-soft)]"
                           style={{ width: `${Math.min(100, (b.amount / maxBidAmt) * 100)}%` }}
@@ -291,7 +339,7 @@ export default function TradingPage() {
                         <span className="relative text-[var(--accent-text)]">{formatCurrency(b.price)}</span>
                         <span className="relative text-right">{b.amount.toFixed(4)}</span>
                         <span className="relative text-right text-[var(--text-muted)]">{formatCompact(b.price * b.amount)}</span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -322,7 +370,7 @@ export default function TradingPage() {
               {candles.length === 0 ? (
                 <DataState state="empty" title="No candles loaded" />
               ) : (
-                <CandlestickChart candles={candles} height={340} />
+                <CandlestickChart candles={candles} liveCandle={liveCandle} height={340} />
               )}
             </Card>
           </div>
@@ -417,7 +465,7 @@ export default function TradingPage() {
                         step="any"
                         value={limitPrice}
                         onChange={(e) => setLimitPrice(e.target.value)}
-                        className="mt-1 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 tabular-nums"
+                        className="mt-1 w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-rail)] px-3 py-2 tabular-nums"
                       />
                     </div>
                   )}
@@ -433,7 +481,7 @@ export default function TradingPage() {
                         step="any"
                         value={stopPrice}
                         onChange={(e) => setStopPrice(e.target.value)}
-                        className="mt-1 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 tabular-nums"
+                        className="mt-1 w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-rail)] px-3 py-2 tabular-nums"
                       />
                     </div>
                   )}
@@ -449,7 +497,7 @@ export default function TradingPage() {
                       min="0.0001"
                       value={quantity}
                       onChange={(e) => setQuantity(e.target.value)}
-                      className="mt-1 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 tabular-nums"
+                      className="mt-1 w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-rail)] px-3 py-2 tabular-nums"
                     />
                   </div>
 
@@ -476,10 +524,10 @@ export default function TradingPage() {
                     type="button"
                     disabled={orderType === "market" && quoteStale}
                     onClick={handleOpenReview}
-                    className={`w-full rounded py-2 font-bold uppercase disabled:opacity-50 ${
+                    className={`w-full py-2.5 font-bold uppercase disabled:opacity-50 ${
                       side === "buy"
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)]"
-                        : "bg-[var(--danger)] text-white hover:opacity-90"
+                        ? "sp-btn-primary"
+                        : "rounded-[12px] bg-[var(--danger)] text-[#1a0b0e] hover:opacity-90"
                     }`}
                   >
                     {side} {symbol}
@@ -676,7 +724,7 @@ export default function TradingPage() {
           <div>
             Type: <strong className="uppercase">{orderType}</strong> · Quantity: <strong>{quantity}</strong>
           </div>
-          <div>Quote evaluated at: {formatUtcDate(portfolio?.updated_at)}</div>
+          <div>Quote evaluated at: {formatUtcDate(activeQuoteAt)}</div>
         </div>
       </ConfirmDialog>
 

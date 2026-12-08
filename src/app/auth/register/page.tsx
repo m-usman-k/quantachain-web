@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, Loader2, UserPlus } from "lucide-react";
+import { Loader2, UserPlus } from "lucide-react";
+import { QuantaChainMark } from "@/components/brand/QuantaChainLogo";
 import { authApi } from "@/modules/auth/api";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -50,15 +51,13 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-lg">
-        <div className="mb-6 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white">
-            <Activity className="h-5 w-5" aria-hidden="true" />
-          </span>
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="sp-card w-full max-w-md p-7">
+        <div className="mb-6 flex items-center gap-3">
+          <QuantaChainMark size={40} className="shrink-0" />
           <div>
-            <h1 className="text-lg font-semibold text-[var(--text-primary)]">Create QuantaChain Account</h1>
-            <p className="text-xs text-[var(--text-muted)]">Create your researcher account</p>
+            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">Create QuantaChain Account</h1>
+            <p className="sp-mono text-[11px] text-[var(--text-muted)]">Create your researcher account</p>
           </div>
         </div>
 
@@ -82,7 +81,7 @@ export default function RegisterPage() {
               maxLength={120}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)]"
+              className="sp-input mt-1 w-full px-3.5 py-2.5 text-sm"
               placeholder="Muhammad Usman"
             />
           </div>
@@ -97,7 +96,7 @@ export default function RegisterPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)]"
+              className="sp-input mt-1 w-full px-3.5 py-2.5 text-sm"
               placeholder="you@example.com"
             />
           </div>
@@ -113,14 +112,14 @@ export default function RegisterPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)]"
+              className="sp-input mt-1 w-full px-3.5 py-2.5 text-sm"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-on-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+            className="sp-btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm disabled:opacity-60"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
             Create account

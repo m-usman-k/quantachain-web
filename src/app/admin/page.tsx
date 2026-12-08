@@ -117,8 +117,8 @@ export default function AdminHealthPage() {
                         fontSize: "12px",
                       }}
                     />
-                    <Line type="monotone" dataKey="cpu_percent" name="CPU %" stroke="#10b981" dot={false} strokeWidth={2} />
-                    <Line type="monotone" dataKey="memory_percent" name="RAM %" stroke="#38bdf8" dot={false} strokeWidth={2} />
+                    <Line type="monotone" dataKey="cpu_percent" name="CPU %" stroke="#34d399" dot={false} strokeWidth={2} />
+                    <Line type="monotone" dataKey="memory_percent" name="RAM %" stroke="#75d6c2" dot={false} strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -132,7 +132,7 @@ export default function AdminHealthPage() {
               <button
                 type="button"
                 onClick={() => void handleTestAlert()}
-                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+                className="sp-btn-secondary px-3.5 py-1.5 text-xs"
               >
                 Send Test Admin Alert
               </button>

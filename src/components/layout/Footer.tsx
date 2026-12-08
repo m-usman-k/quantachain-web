@@ -2,29 +2,29 @@
 
 import React from "react";
 import Link from "next/link";
+import { QuantaChainLogo } from "@/components/brand/QuantaChainLogo";
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-      <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
-          <div className="col-span-2 md:col-span-1">
-            <Link href="/" className="flex items-center gap-2 font-bold tracking-wider text-[var(--text-primary)]">
-              <span className="h-3 w-3 rotate-45 bg-[var(--accent-primary)]" aria-hidden="true" />
-              <span className="text-sm">QUANTACHAIN</span>
+    <footer className="mt-16 border-t border-[var(--border-subtle)]" style={{ background: "var(--gradient-rail)" }}>
+      <div className="mx-auto max-w-[1280px] px-4 py-12 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <Link href="/" className="inline-flex items-center text-[var(--text-primary)]">
+              <QuantaChainLogo size={30} />
             </Link>
-            <p className="mt-3 text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--text-muted)]">
               Cryptocurrency market intelligence, on-chain transfer tracking, local sentiment, volatility forecasting,
               and simulated spot trading.
             </p>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">Markets</h3>
-            <ul className="mt-3 space-y-2 text-xs text-[var(--text-muted)]">
+          <div className="md:col-span-2">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">Platform</h3>
+            <ul className="mt-3 space-y-2.5 text-sm text-[var(--text-muted)]">
               <li>
                 <Link href="/markets" className="hover:text-[var(--accent-text)]">
-                  Spot Markets
+                  Markets
                 </Link>
               </li>
               <li>
@@ -33,42 +33,21 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/forecasts" className="hover:text-[var(--accent-text)]">
-                  24h Volatility Forecasts
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">Intelligence</h3>
-            <ul className="mt-3 space-y-2 text-xs text-[var(--text-muted)]">
-              <li>
                 <Link href="/onchain" className="hover:text-[var(--accent-text)]">
-                  On-Chain Transfers
+                  On-Chain
                 </Link>
               </li>
               <li>
-                <Link href="/sentiment" className="hover:text-[var(--accent-text)]">
-                  News &amp; Sentiment
-                </Link>
-              </li>
-              <li>
-                <Link href="/risk" className="hover:text-[var(--accent-text)]">
-                  Contract Risk Scanner
-                </Link>
-              </li>
-              <li>
-                <Link href="/research" className="hover:text-[var(--accent-text)]">
-                  Research Portal
+                <Link href="/forecasts" className="hover:text-[var(--accent-text)]">
+                  Forecasts
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">Account</h3>
-            <ul className="mt-3 space-y-2 text-xs text-[var(--text-muted)]">
+          <div className="md:col-span-2">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">Account</h3>
+            <ul className="mt-3 space-y-2.5 text-sm text-[var(--text-muted)]">
               <li>
                 <Link href="/auth/login" className="hover:text-[var(--accent-text)]">
                   Log In
@@ -84,12 +63,17 @@ export function Footer() {
                   Settings &amp; MFA
                 </Link>
               </li>
+              <li>
+                <Link href="/admin" className="hover:text-[var(--accent-text)]">
+                  Admin Console
+                </Link>
+              </li>
             </ul>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">API &amp; Docs</h3>
-            <ul className="mt-3 space-y-2 text-xs text-[var(--text-muted)]">
+          <div className="md:col-span-3">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">Developers</h3>
+            <ul className="mt-3 space-y-2.5 text-sm text-[var(--text-muted)]">
               <li>
                 <a href="/docs" target="_blank" rel="noreferrer" className="hover:text-[var(--accent-text)]">
                   Swagger API Docs
@@ -109,9 +93,9 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 text-[11px] text-[var(--text-muted)] sm:flex-row sm:items-center">
+        <div className="sp-mono mt-10 flex flex-col items-start justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 text-[11px] text-[var(--text-muted)] sm:flex-row sm:items-center">
           <span>QuantaChain © 2026 — COMSATS University Islamabad</span>
-          <span>Analytical outputs and simulated paper trades are for research purposes only, not financial advice.</span>
+          <span>Analytical outputs and simulated paper trades are for research purposes only.</span>
         </div>
       </div>
     </footer>

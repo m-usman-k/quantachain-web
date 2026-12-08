@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge, Card, DataState, StatusPill } from "@/components/ui/Primitives";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
@@ -12,50 +12,95 @@ import {
   type TechnicalIndicatorsOut,
 } from "@/modules/market/api";
 import { ApiError } from "@/lib/api-client";
+import {
+  BINANCE_NAMES,
+  DEFAULT_BINANCE_SYMBOLS,
+  baseSymbolFromPair,
+  fetchBinanceDepth,
+  fetchBinanceKlines,
+  fetchBinanceTickers24h,
+  useBinanceDepth,
+  useBinanceKline,
+  useBinanceTickers,
+  type BinanceLiveTicker,
+} from "@/lib/binance";
 import { formatCompact, formatCurrency, formatPercent, formatUtcDate, isMarketStale } from "@/lib/format";
 import { detectCandleGaps } from "@/lib/validators";
-import { useWebSocket } from "@/lib/ws-client";
 
 const INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 const TABS = ["hot", "gainers", "losers", "volume", "new"] as const;
+const QUICK_PAIRS = ["BTC", "ETH", "SOL", "BNB", "XRP"] as const;
+
+function makeFallbackRows(): AssetRow[] {
+  return DEFAULT_BINANCE_SYMBOLS.map((sym, idx) => ({
+    symbol: sym,
+    name: BINANCE_NAMES[sym] ?? sym,
+    image_url: null,
+    rank: idx + 1,
+    price: null,
+    change_1h_pct: null,
+    change_24h_pct: null,
+    change_7d_pct: null,
+    market_cap: null,
+    volume_24h: null,
+    high_24h: null,
+    low_24h: null,
+    price_updated_at: null,
+    sentiment: { index: null, label: null, score: null, as_of: null },
+  }));
+}
 
 export default function MarketsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("hot");
   const [symbol, setSymbol] = useState("BTC");
   const [interval, setInterval] = useState<(typeof INTERVALS)[number]>("1h");
   const [search, setSearch] = useState("");
-  const [assets, setAssets] = useState<AssetRow[]>([]);
+  const [baseAssets, setBaseAssets] = useState<AssetRow[]>([]);
+  const [restTickers, setRestTickers] = useState<Record<string, BinanceLiveTicker>>({});
   const [candles, setCandles] = useState<CandleOut[]>([]);
   const [indicators, setIndicators] = useState<TechnicalIndicatorsOut | null>(null);
-  const [depth, setDepth] = useState<MarketDepthOut | null>(null);
+  const [initialDepth, setInitialDepth] = useState<MarketDepthOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const param = new URLSearchParams(window.location.search).get("symbol");
+      if (param) {
+        const cleaned = baseSymbolFromPair(param);
+        if (cleaned) setSymbol(cleaned);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const { status: wsStatus, lastEventAt, lastPayload } = useWebSocket<{ price?: number; symbol?: string }>({
-    path: `/ws/market?symbols=${symbol}`,
-    enabled: true,
-  });
-
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [assetRows, candleRes, indRes, depthRes] = await Promise.all([
-        marketApi.assets(tab, 25),
-        marketApi.candles(symbol, interval, 150).catch(() => ({ candles: [], count: 0, symbol, interval })),
+      const [assetRows, candleRows, indRes, depthRes] = await Promise.all([
+        marketApi.assets(tab, 25).catch(() => []),
+        fetchBinanceKlines(symbol, interval, 200).catch(async () => {
+          const fallback = await marketApi.candles(symbol, interval, 150).catch(() => ({ candles: [] }));
+          return fallback.candles;
+        }),
         marketApi.indicators(symbol, interval).catch(() => null),
-        marketApi.depth(symbol).catch(() => null),
+        fetchBinanceDepth(symbol, 20).catch(() => marketApi.depth(symbol).catch(() => null)),
       ]);
-      setAssets(Array.isArray(assetRows) ? assetRows : []);
-      setCandles(candleRes.candles);
+      const rows = Array.isArray(assetRows) && assetRows.length > 0 ? assetRows : makeFallbackRows();
+      setBaseAssets(rows);
+      setCandles(candleRows);
       setIndicators(indRes);
-      setDepth(depthRes);
+      setInitialDepth(depthRes);
+
+      const syms = Array.from(new Set([symbol, ...rows.map((r) => baseSymbolFromPair(r.symbol))]));
+      const tickerMap = await fetchBinanceTickers24h(syms).catch(() => ({}));
+      setRestTickers(tickerMap);
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("Failed to load market data"));
     } finally {
@@ -67,19 +112,62 @@ export default function MarketsPage() {
     void load();
   }, [load]);
 
+  const trackedSymbols = useMemo(() => {
+    const syms = baseAssets.map((a) => baseSymbolFromPair(a.symbol));
+    return Array.from(new Set([symbol, ...QUICK_PAIRS, ...(syms.length > 0 ? syms : DEFAULT_BINANCE_SYMBOLS)]));
+  }, [baseAssets, symbol]);
+
+  const { tickers: wsTickers, status: tickerWsStatus, lastEventAt: tickerEventAt } = useBinanceTickers(trackedSymbols);
+  const { liveCandle, status: klineWsStatus, lastEventAt: klineEventAt } = useBinanceKline(symbol, interval);
+  const { depth: wsDepth, status: depthWsStatus } = useBinanceDepth(symbol, 20);
+
+  const depth = wsDepth ?? initialDepth;
+
+  const assets = useMemo(() => {
+    const rows = baseAssets.length > 0 ? baseAssets : makeFallbackRows();
+    const merged = rows.map((row) => {
+      const sym = baseSymbolFromPair(row.symbol);
+      const live = wsTickers[sym] ?? restTickers[sym];
+      if (!live) return { ...row, symbol: sym };
+      return {
+        ...row,
+        symbol: sym,
+        price: live.price,
+        change_24h_pct: live.change24hPct,
+        high_24h: live.high24h,
+        low_24h: live.low24h,
+        volume_24h: live.volume24h,
+        price_updated_at: live.updatedAt,
+      };
+    });
+    if (tab === "gainers") {
+      merged.sort((a, b) => (b.change_24h_pct ?? -Infinity) - (a.change_24h_pct ?? -Infinity));
+    } else if (tab === "losers") {
+      merged.sort((a, b) => (a.change_24h_pct ?? Infinity) - (b.change_24h_pct ?? Infinity));
+    } else if (tab === "volume") {
+      merged.sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0));
+    }
+    return merged;
+  }, [baseAssets, restTickers, wsTickers, tab]);
+
   const filteredAssets = assets.filter(
     (a) =>
       a.symbol.toLowerCase().includes(search.toLowerCase()) ||
       a.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const latestCandle = candles[candles.length - 1];
+  const activeTicker = wsTickers[symbol] ?? restTickers[symbol];
   const activeAsset = assets.find((a) => a.symbol === symbol);
-  const displayPrice =
-    lastPayload?.symbol === symbol && typeof lastPayload.price === "number"
-      ? lastPayload.price
-      : activeAsset?.price ?? latestCandle?.c;
-  const stale = wsStatus !== "live" || (lastEventAt ? isMarketStale(lastEventAt, nowMs) : false);
+  const latestCandle = liveCandle ?? candles[candles.length - 1];
+  const displayPrice = liveCandle?.c ?? activeTicker?.price ?? activeAsset?.price ?? latestCandle?.c;
+  const displayChange = activeTicker?.change24hPct ?? activeAsset?.change_24h_pct;
+  const displayHigh = activeTicker?.high24h ?? activeAsset?.high_24h;
+  const displayLow = activeTicker?.low24h ?? activeAsset?.low_24h;
+  const displayVolume = activeTicker?.volume24h ?? activeAsset?.volume_24h;
+
+  const lastWsEvent = klineEventAt ?? tickerEventAt;
+  const isLive = klineWsStatus === "live" || tickerWsStatus === "live" || depthWsStatus === "live";
+  const stale = !isLive || (lastWsEvent ? isMarketStale(lastWsEvent, nowMs) : false);
   const gapCount = detectCandleGaps(candles, interval);
 
   const maxAskAmt = Math.max(...(depth?.asks.slice(0, 10).map((a) => a.amount) ?? [1]), 0.0001);
@@ -88,28 +176,33 @@ export default function MarketsPage() {
   return (
     <AppShell title="Markets">
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="sp-card flex flex-wrap items-center justify-between gap-4 px-5 py-4">
           <div className="flex flex-wrap items-center gap-6">
-            <div className="flex items-center gap-1.5">
-              {(["BTC", "ETH"] as const).map((s) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {QUICK_PAIRS.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setSymbol(s)}
-                  className={`rounded px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors ${
                     symbol === s
                       ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
-                      : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                      : "bg-[var(--bg-rail)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                   }`}
                 >
                   {s}/USDT
                 </button>
               ))}
+              {!QUICK_PAIRS.includes(symbol as (typeof QUICK_PAIRS)[number]) && (
+                <span className="rounded bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-bold text-[var(--accent-on-primary)]">
+                  {symbol}/USDT
+                </span>
+              )}
             </div>
 
             <div className="tabular-nums">
               <div className="text-lg font-bold text-[var(--accent-text)]">{formatCurrency(displayPrice)}</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Binance Spot · UTC</div>
+              <div className="text-[11px] text-[var(--text-muted)]">Binance Spot · Browser Direct</div>
             </div>
 
             <div className="hidden gap-5 text-xs tabular-nums md:flex">
@@ -117,41 +210,32 @@ export default function MarketsPage() {
                 <div className="text-[11px] text-[var(--text-muted)]">24h Change</div>
                 <div
                   className={
-                    (activeAsset?.change_24h_pct ?? 0) >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"
+                    (displayChange ?? 0) >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"
                   }
                 >
-                  {formatPercent(activeAsset?.change_24h_pct)}
+                  {formatPercent(displayChange)}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] text-[var(--text-muted)]">24h High</div>
-                <div>{formatCurrency(activeAsset?.high_24h)}</div>
+                <div>{formatCurrency(displayHigh)}</div>
               </div>
               <div>
                 <div className="text-[11px] text-[var(--text-muted)]">24h Low</div>
-                <div>{formatCurrency(activeAsset?.low_24h)}</div>
+                <div>{formatCurrency(displayLow)}</div>
               </div>
               <div>
                 <div className="text-[11px] text-[var(--text-muted)]">24h Volume</div>
-                <div>{formatCompact(activeAsset?.volume_24h)}</div>
+                <div>{formatCompact(displayVolume)}</div>
               </div>
             </div>
           </div>
 
           <StatusPill
-            status={wsStatus === "live" && !stale ? "live" : wsStatus === "connecting" ? "connecting" : "stale"}
-            label={wsStatus === "live" && !stale ? "Stream Live" : "Stream Offline"}
+            status={isLive && !stale ? "live" : klineWsStatus === "connecting" ? "connecting" : "stale"}
+            label={isLive && !stale ? "Binance Live" : klineWsStatus === "connecting" ? "Connecting" : "Reconnecting"}
           />
         </div>
-
-        {wsStatus === "degraded" && (
-          <DataState
-            state="disconnected"
-            title="Live market stream interrupted"
-            message="Showing stored observations while reconnecting."
-            onRetry={() => void load()}
-          />
-        )}
 
         {gapCount > 0 && (
           <DataState
@@ -167,19 +251,19 @@ export default function MarketsPage() {
               title={`${symbol}/USDT Candlestick Chart`}
               subtitle={
                 latestCandle
-                  ? `${latestCandle.closed ? "Closed" : "Open"} · ${formatUtcDate(latestCandle.t)}`
+                  ? `${latestCandle.closed ? "Closed" : "Live Bar"} · ${formatUtcDate(latestCandle.t)}`
                   : undefined
               }
               action={
-                <div className="flex flex-wrap gap-1 rounded bg-[var(--bg-elevated)] p-0.5">
+                <div className="flex flex-wrap gap-1 rounded-[12px] bg-[var(--bg-rail)] p-1">
                   {INTERVALS.map((iv) => (
                     <button
                       key={iv}
                       type="button"
                       onClick={() => setInterval(iv)}
-                      className={`rounded px-2.5 py-1 text-xs font-medium ${
+                      className={`sp-mono rounded-[9px] px-2.5 py-1 text-xs font-medium ${
                         interval === iv
-                          ? "bg-[var(--bg-hover)] text-[var(--accent-text)]"
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
                           : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
@@ -192,9 +276,9 @@ export default function MarketsPage() {
               {loading ? (
                 <DataState state="loading" title="Loading candles…" />
               ) : candles.length === 0 ? (
-                <DataState state="empty" title="No candles stored for this interval" onRetry={() => void load()} />
+                <DataState state="empty" title="No candles loaded for this interval" onRetry={() => void load()} />
               ) : (
-                <CandlestickChart candles={candles} height={380} />
+                <CandlestickChart candles={candles} liveCandle={liveCandle} height={380} />
               )}
             </Card>
           </div>
@@ -319,7 +403,7 @@ export default function MarketsPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search coin…"
                 aria-label="Filter assets"
-                className="rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs"
+                className="sp-input px-3 py-1.5 text-xs"
               />
               <div className="flex gap-1 border-b border-[var(--border-subtle)]">
                 {TABS.map((t) => (
@@ -365,7 +449,7 @@ export default function MarketsPage() {
                   {filteredAssets.map((row) => (
                     <tr
                       key={row.symbol}
-                      onClick={() => setSymbol(row.symbol.replace(/USDT$/i, ""))}
+                      onClick={() => setSymbol(baseSymbolFromPair(row.symbol))}
                       className="cursor-pointer hover:bg-[var(--bg-hover)]"
                     >
                       <td className="py-2.5 pr-3">
