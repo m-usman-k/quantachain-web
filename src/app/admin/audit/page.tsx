@@ -13,8 +13,8 @@ export default function AdminAuditPage() {
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [page, recent] = await Promise.all([
         adminApi.auditLogs(50, 0),
@@ -23,12 +23,16 @@ export default function AdminAuditPage() {
       setLogs(page.items);
       setAppLogs(Array.isArray(recent) ? recent : []);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
+    const id = window.setInterval(() => {
+      void load(true);
+    }, 5000);
+    return () => window.clearInterval(id);
   }, [load]);
 
   const handleVerify = async () => {
@@ -58,7 +62,7 @@ export default function AdminAuditPage() {
               <button
                 type="button"
                 onClick={() => void handleExport("csv")}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-xs hover:bg-[var(--bg-hover)]"
+                className="sp-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs"
               >
                 <Download className="h-3.5 w-3.5" />
                 CSV
@@ -66,7 +70,7 @@ export default function AdminAuditPage() {
               <button
                 type="button"
                 onClick={() => void handleExport("json")}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-xs hover:bg-[var(--bg-hover)]"
+                className="sp-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs"
               >
                 <Download className="h-3.5 w-3.5" />
                 JSON
@@ -74,7 +78,7 @@ export default function AdminAuditPage() {
               <button
                 type="button"
                 onClick={() => void handleVerify()}
-                className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                className="sp-btn-primary px-3 py-1.5 text-xs"
               >
                 Verify Hash Chain
               </button>

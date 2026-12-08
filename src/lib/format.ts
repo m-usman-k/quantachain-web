@@ -26,6 +26,17 @@ export function formatCompact(value: number | null | undefined): string {
   }).format(value);
 }
 
+export function formatUsdCompact(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  return `$${formatCompact(value)}`;
+}
+
+export function cleanSourceName(name: string | null | undefined): string {
+  if (!name) return "News";
+  const short = name.split(/[:|–—-]/)[0]?.trim() || name.trim();
+  return short.length > 24 ? `${short.slice(0, 22).trim()}…` : short;
+}
+
 export function formatPercent(value: number | null | undefined, decimals = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   const sign = value > 0 ? "+" : "";

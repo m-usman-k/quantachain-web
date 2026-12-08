@@ -20,12 +20,16 @@ export default function AdminHealthPage() {
   const [history, setHistory] = useState<MetricPoint[]>([]);
   const [providers, setProviders] = useState<ProviderOut[]>([]);
   const [alertResult, setAlertResult] = useState<string | null>(null);
+  const [liveMode, setLiveMode] = useState(true);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [ov, met, hist, prov] = await Promise.all([
         adminApi.overview(),
@@ -37,16 +41,27 @@ export default function AdminHealthPage() {
       setMetrics(met);
       setHistory(Array.isArray(hist) ? hist : []);
       setProviders(Array.isArray(prov) ? prov : []);
+      setLastUpdatedAt(new Date().toISOString());
     } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError("Failed to load admin health"));
+      if (!silent) {
+        setError(err instanceof ApiError ? err : new ApiError("Failed to load admin health"));
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  useEffect(() => {
+    if (!liveMode) return;
+    const id = window.setInterval(() => {
+      void load(true);
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [liveMode, load]);
 
   const handleTestAlert = async () => {
     try {
@@ -63,10 +78,27 @@ export default function AdminHealthPage() {
     <AdminShell title="System Health" subtitle="Service health, CPU/RAM metrics, and provider quotas">
       {loading && <DataState state="loading" title="Loading system health…" />}
       {!loading && error && (
-        <DataState state={error.isOffline ? "disconnected" : "failed"} message={error.message} onRetry={() => void load()} />
+        <DataState state={error.isOffline ? "disconnected" : "failed"} message={error.message} onRetry={() => void load(false)} />
       )}
       {!loading && !error && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="sp-mono text-[11px] text-[var(--text-muted)]">
+              {lastUpdatedAt ? `Last telemetry tick: ${formatUtcDate(lastUpdatedAt)}` : "Connecting…"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLiveMode((v) => !v)}
+              className="sp-btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-xs"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  liveMode ? "bg-[var(--accent-primary)] animate-pulse" : "bg-[var(--text-muted)]"
+                }`}
+              />
+              {liveMode ? "Live · 3s" : "Paused"}
+            </button>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card title="Sources Connected">
               <div className="tabular-nums text-2xl font-bold">

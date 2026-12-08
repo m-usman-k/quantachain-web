@@ -85,7 +85,7 @@ export default function AdminUsersPage() {
                             disabled={isSelf}
                             title={isSelf ? "Cannot change your own role" : undefined}
                             onClick={() => setPendingAction({ user: u, type: "role" })}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                            className="sp-btn-secondary px-2.5 py-1 text-xs disabled:opacity-40"
                           >
                             {u.role === "admin" ? "Make User" : "Make Admin"}
                           </button>
@@ -94,7 +94,7 @@ export default function AdminUsersPage() {
                             disabled={isSelf}
                             title={isSelf ? "Cannot suspend your own account" : undefined}
                             onClick={() => setPendingAction({ user: u, type: "active" })}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                            className="sp-btn-secondary px-2.5 py-1 text-xs disabled:opacity-40"
                           >
                             {u.is_active ? "Suspend" : "Activate"}
                           </button>

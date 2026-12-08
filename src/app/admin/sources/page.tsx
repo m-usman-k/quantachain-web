@@ -10,10 +10,11 @@ import { formatUtcDate } from "@/lib/format";
 export default function AdminSourcesPage() {
   const [ingestion, setIngestion] = useState<IngestionOverview | null>(null);
   const [jobs, setJobs] = useState<JobOut[]>([]);
+  const [liveMode, setLiveMode] = useState(true);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [ing, jb] = await Promise.all([
         marketApi.ingestion().catch(() => null),
@@ -22,13 +23,21 @@ export default function AdminSourcesPage() {
       setIngestion(ing);
       setJobs(Array.isArray(jb) ? jb : []);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  useEffect(() => {
+    if (!liveMode) return;
+    const id = window.setInterval(() => {
+      void load(true);
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [liveMode, load]);
 
   const sources = ingestion?.sources ?? [];
 
@@ -41,6 +50,20 @@ export default function AdminSourcesPage() {
             ingestion
               ? `Worker online: ${ingestion.worker_online ? "Yes" : "No"} · Events/min: ${ingestion.events_per_minute.toFixed(1)}`
               : "Source-specific freshness, failures, and event counts"
+          }
+          action={
+            <button
+              type="button"
+              onClick={() => setLiveMode((v) => !v)}
+              className="sp-btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-xs"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  liveMode ? "bg-[var(--accent-primary)] animate-pulse" : "bg-[var(--text-muted)]"
+                }`}
+              />
+              {liveMode ? "Live · 3s" : "Paused"}
+            </button>
           }
         >
           {loading ? (

@@ -80,7 +80,7 @@ export default function AdminModelsPage() {
             <button
               type="button"
               onClick={() => void predictionApi.refresh().then(() => setWeightMsg("Forecast refresh triggered."))}
-              className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+              className="sp-btn-secondary px-3.5 py-1.5 text-xs"
             >
               Refresh Forecasts Now
             </button>

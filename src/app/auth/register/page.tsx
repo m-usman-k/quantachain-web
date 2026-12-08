@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, UserPlus } from "lucide-react";
+import { Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { QuantaChainMark } from "@/components/brand/QuantaChainLogo";
 import { authApi } from "@/modules/auth/api";
 import { useAuth } from "@/lib/auth-context";
@@ -15,6 +15,7 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,7 +65,7 @@ export default function RegisterPage() {
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]"
+            className="mb-4 rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]"
           >
             {error}
           </div>
@@ -77,7 +78,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="full-name"
+              name="name"
               type="text"
+              autoComplete="name"
               maxLength={120}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -92,7 +95,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="reg-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -105,15 +110,27 @@ export default function RegisterPage() {
             <label htmlFor="reg-password" className="block text-xs font-medium text-[var(--text-secondary)]">
               Password (8+ chars, uppercase &amp; digit)
             </label>
-            <input
-              id="reg-password"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="sp-input mt-1 w-full px-3.5 py-2.5 text-sm"
-            />
+            <div className="relative mt-1">
+              <input
+                id="reg-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="sp-input w-full px-3.5 py-2.5 pr-10 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-2 flex items-center px-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <button

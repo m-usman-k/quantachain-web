@@ -8,13 +8,20 @@ import { marketApi, type AssetRow, type MarketOverview, type NewsOut } from "@/m
 import { ApiError } from "@/lib/api-client";
 import {
   BINANCE_NAMES,
+  CANONICAL_SYMBOL_RANK,
   DEFAULT_BINANCE_SYMBOLS,
   baseSymbolFromPair,
   fetchBinanceTickers24h,
   useBinanceTickers,
   type BinanceLiveTicker,
 } from "@/lib/binance";
-import { formatCompact, formatCurrency, formatPercent, formatUtcDate } from "@/lib/format";
+import {
+  cleanSourceName,
+  formatCurrency,
+  formatPercent,
+  formatUsdCompact,
+  formatUtcDate,
+} from "@/lib/format";
 
 const HOME_TABS = ["hot", "gainers", "losers", "volume"] as const;
 
@@ -35,6 +42,15 @@ function makeFallbackRows(): AssetRow[] {
     price_updated_at: null,
     sentiment: { index: null, label: null, score: null, as_of: null },
   }));
+}
+
+function sortByPopularity(rows: AssetRow[]): AssetRow[] {
+  return [...rows].sort((a, b) => {
+    const rankA = CANONICAL_SYMBOL_RANK[a.symbol] ?? 999;
+    const rankB = CANONICAL_SYMBOL_RANK[b.symbol] ?? 999;
+    if (rankA !== rankB) return rankA - rankB;
+    return (b.market_cap ?? 0) - (a.market_cap ?? 0);
+  });
 }
 
 export default function HomePage() {
@@ -88,7 +104,7 @@ export default function HomePage() {
 
   const mergedAssets = useMemo(() => {
     const rows = baseAssets.length > 0 ? baseAssets : makeFallbackRows();
-    return rows.map((row) => {
+    const mapped = rows.map((row) => {
       const sym = baseSymbolFromPair(row.symbol);
       const live = wsTickers[sym] ?? restTickers[sym];
       if (!live) return { ...row, symbol: sym };
@@ -103,6 +119,7 @@ export default function HomePage() {
         price_updated_at: live.updatedAt,
       };
     });
+    return sortByPopularity(mapped);
   }, [baseAssets, restTickers, wsTickers]);
 
   const popularAssets = useMemo(() => mergedAssets.slice(0, 5), [mergedAssets]);
@@ -154,13 +171,13 @@ export default function HomePage() {
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Global Market Cap</div>
                   <div className="mt-1.5 text-lg font-semibold text-[var(--text-primary)]">
-                    {formatCompact(overview.pulse.total_market_cap_usd)}
+                    {formatUsdCompact(overview.pulse.total_market_cap_usd)}
                   </div>
                 </div>
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">24h Spot Volume</div>
                   <div className="mt-1.5 text-lg font-semibold text-[var(--text-primary)]">
-                    {formatCompact(overview.pulse.total_volume_24h_usd)}
+                    {formatUsdCompact(overview.pulse.total_volume_24h_usd)}
                   </div>
                 </div>
                 <div>
@@ -207,8 +224,12 @@ export default function HomePage() {
                       className="flex items-center justify-between py-2.5 text-xs transition-colors hover:bg-[var(--accent-soft)]/50"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="sp-mono flex h-7 w-7 items-center justify-center rounded-[10px] bg-[var(--bg-rail)] text-[10px] font-semibold text-[var(--accent-text)]">
-                          {a.symbol.slice(0, 3)}
+                        <span
+                          className={`sp-mono flex h-7 w-9 items-center justify-center rounded-[10px] bg-[var(--bg-rail)] font-semibold text-[var(--accent-text)] ${
+                            a.symbol.length >= 4 ? "text-[9px]" : "text-[10px]"
+                          }`}
+                        >
+                          {a.symbol.slice(0, 4)}
                         </span>
                         <div>
                           <span className="font-semibold text-[var(--text-primary)]">{a.symbol}</span>
@@ -252,7 +273,7 @@ export default function HomePage() {
                     >
                       <div className="line-clamp-1 font-medium text-[var(--text-primary)]">{item.title}</div>
                       <div className="sp-mono mt-0.5 text-[10px] text-[var(--text-muted)]">
-                        {item.source_name} · {formatUtcDate(item.published_at)}
+                        {cleanSourceName(item.source_name)} · {formatUtcDate(item.published_at)}
                       </div>
                     </a>
                   ))}
@@ -323,11 +344,11 @@ export default function HomePage() {
                     >
                       {formatPercent(a.change_24h_pct)}
                     </td>
-                    <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatCompact(a.volume_24h)}</td>
-                    <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatCompact(a.market_cap)}</td>
+                    <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatUsdCompact(a.volume_24h)}</td>
+                    <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatUsdCompact(a.market_cap)}</td>
                     <td className="px-4 py-3.5 text-right">
                       <Link
-                        href={`/trading?symbol=${encodeURIComponent(a.symbol === "ETH" ? "ETH" : "BTC")}`}
+                        href={`/trading?symbol=${encodeURIComponent(a.symbol)}`}
                         className="sp-pill bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-text)] hover:opacity-85"
                       >
                         Trade
@@ -345,7 +366,7 @@ export default function HomePage() {
           <div className="sp-card sp-card-hover flex flex-col justify-between p-6">
             <div>
               <div className="mb-3 flex items-center justify-between">
-                <span className="sp-kicker">Module 02</span>
+                <span className="sp-kicker">Market Intelligence</span>
                 <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] text-[var(--accent-text)]">
                   multi-source
                 </span>
@@ -366,15 +387,15 @@ export default function HomePage() {
           <div className="sp-card sp-card-hover flex flex-col justify-between p-6">
             <div>
               <div className="mb-3 flex items-center justify-between">
-                <span className="sp-kicker">Module 07</span>
+                <span className="sp-kicker">Paper Trading</span>
                 <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] text-[var(--accent-text)]">
-                  paper trading
+                  real-time
                 </span>
               </div>
               <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">Spot Trading Terminal</h3>
               <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
-                Real-time TradingView candlesticks, live order book depth, market/limit/stop-loss orders, and portfolio
-                equity tracking.
+                Real-time TradingView candlesticks with EMA/SMA/Bollinger overlays, live order book depth, and simulated
+                spot execution.
               </p>
             </div>
             <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
@@ -387,20 +408,20 @@ export default function HomePage() {
           <div className="sp-card sp-card-hover flex flex-col justify-between p-6">
             <div>
               <div className="mb-3 flex items-center justify-between">
-                <span className="sp-kicker">Module 01 &amp; 08</span>
+                <span className="sp-kicker">Security &amp; Account</span>
                 <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] text-[var(--accent-text)]">
-                  rbac + ops
+                  mfa + rbac
                 </span>
               </div>
-              <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">Auth &amp; Admin Console</h3>
+              <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">Auth &amp; API Controls</h3>
               <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
-                JWT + TOTP MFA authentication, session management, API keys, system telemetry, and ingestion source &amp;
-                job controls.
+                JWT + TOTP multi-factor authentication, session revocation, scoped API keys, and role-based system
+                monitoring.
               </p>
             </div>
             <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
-              <Link href="/admin" className="sp-mono text-xs font-medium text-[var(--accent-text)] hover:underline">
-                Open Admin &rarr;
+              <Link href="/settings" className="sp-mono text-xs font-medium text-[var(--accent-text)] hover:underline">
+                Account &amp; Security &rarr;
               </Link>
             </div>
           </div>

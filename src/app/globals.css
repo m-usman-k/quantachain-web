@@ -233,3 +233,29 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes flashUp {
+  0% {
+    background-color: rgba(52, 211, 153, 0.25);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes flashDown {
+  0% {
+    background-color: rgba(242, 109, 125, 0.25);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-flash-up {
+  animation: flashUp 400ms ease-out;
+}
+
+.animate-flash-down {
+  animation: flashDown 400ms ease-out;
+}

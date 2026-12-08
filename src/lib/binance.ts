@@ -28,6 +28,21 @@ export const DEFAULT_BINANCE_SYMBOLS = [
   "UNI",
 ] as const;
 
+export const CANONICAL_SYMBOL_RANK: Record<string, number> = {
+  BTC: 1,
+  ETH: 2,
+  BNB: 3,
+  SOL: 4,
+  XRP: 5,
+  ADA: 6,
+  DOGE: 7,
+  AVAX: 8,
+  LINK: 9,
+  DOT: 10,
+  LTC: 11,
+  UNI: 12,
+};
+
 export const BINANCE_NAMES: Record<string, string> = {
   BTC: "Bitcoin",
   ETH: "Ethereum",
@@ -58,6 +73,15 @@ export interface BinanceLiveTicker {
   updatedAt: string;
 }
 
+export interface BinanceTrade {
+  id: number;
+  price: number;
+  qty: number;
+  quoteQty: number;
+  time: number;
+  isSell: boolean;
+}
+
 export function baseSymbolFromPair(symbolOrPair: string): string {
   const upper = symbolOrPair.trim().toUpperCase();
   if (upper.endsWith("USDT") && upper.length > 4) {
@@ -72,6 +96,13 @@ export function baseSymbolFromPair(symbolOrPair: string): string {
 export function toBinancePair(symbol: string): string {
   const base = baseSymbolFromPair(symbol);
   return `${base}USDT`;
+}
+
+function safeCloseSocket(ws: WebSocket | null) {
+  if (!ws) return;
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.close();
+  }
 }
 
 async function fetchBinanceJson<T>(pathAndQuery: string): Promise<T> {
@@ -95,15 +126,15 @@ async function fetchBinanceJson<T>(pathAndQuery: string): Promise<T> {
 }
 
 type RawKline = [
-  number, // open time
-  string, // open
-  string, // high
-  string, // low
-  string, // close
-  string, // volume
-  number, // close time
-  string, // quote asset volume
-  number, // number of trades
+  number,
+  string,
+  string,
+  string,
+  string,
+  string,
+  number,
+  string,
+  number,
 ];
 
 export async function fetchBinanceKlines(symbol: string, interval: string, limit = 200): Promise<CandleOut[]> {
@@ -165,6 +196,32 @@ export async function fetchBinanceDepth(symbol: string, limit = 20): Promise<Mar
     `/depth?symbol=${encodeURIComponent(pair)}&limit=${limit}`
   );
   return buildDepth(symbol, raw.bids, raw.asks, "Binance Direct");
+}
+
+interface RawTradeRow {
+  id: number;
+  price: string;
+  qty: string;
+  quoteQty: string;
+  time: number;
+  isBuyerMaker: boolean;
+}
+
+export async function fetchBinanceRecentTrades(symbol: string, limit = 20): Promise<BinanceTrade[]> {
+  const pair = toBinancePair(symbol);
+  const rows = await fetchBinanceJson<RawTradeRow[]>(
+    `/trades?symbol=${encodeURIComponent(pair)}&limit=${limit}`
+  );
+  return rows
+    .map((r) => ({
+      id: r.id,
+      price: Number(r.price),
+      qty: Number(r.qty),
+      quoteQty: Number(r.quoteQty),
+      time: r.time,
+      isSell: Boolean(r.isBuyerMaker),
+    }))
+    .reverse();
 }
 
 interface RawTicker24h {
@@ -278,11 +335,16 @@ export function useBinanceTickers(symbols: string[]) {
       }
 
       ws.onopen = () => {
+        if (closedByUser) {
+          ws?.close();
+          return;
+        }
         attempt = 0;
         setStatus("live");
       };
 
       ws.onmessage = (ev) => {
+        if (closedByUser) return;
         try {
           const parsed = JSON.parse(ev.data) as { data?: Ws24hTickerPayload } | Ws24hTickerPayload;
           const d = "data" in parsed && parsed.data ? parsed.data : (parsed as Ws24hTickerPayload);
@@ -306,7 +368,7 @@ export function useBinanceTickers(symbols: string[]) {
       };
 
       ws.onerror = () => {
-        setStatus("reconnecting");
+        if (!closedByUser) setStatus("reconnecting");
       };
 
       ws.onclose = () => {
@@ -322,7 +384,7 @@ export function useBinanceTickers(symbols: string[]) {
       closedByUser = true;
       window.clearInterval(flushTimer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) ws.close();
+      safeCloseSocket(ws);
       setStatus("disconnected");
     };
   }, [normalizedKey]);
@@ -384,11 +446,16 @@ export function useBinanceKline(symbol: string, interval: string) {
       }
 
       ws.onopen = () => {
+        if (closedByUser) {
+          ws?.close();
+          return;
+        }
         attempt = 0;
         setStatus("live");
       };
 
       ws.onmessage = (ev) => {
+        if (closedByUser) return;
         try {
           const msg = JSON.parse(ev.data) as WsKlinePayload;
           const k = msg.k;
@@ -412,7 +479,7 @@ export function useBinanceKline(symbol: string, interval: string) {
       };
 
       ws.onerror = () => {
-        setStatus("reconnecting");
+        if (!closedByUser) setStatus("reconnecting");
       };
 
       ws.onclose = () => {
@@ -427,7 +494,7 @@ export function useBinanceKline(symbol: string, interval: string) {
     return () => {
       closedByUser = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) ws.close();
+      safeCloseSocket(ws);
       setStatus("disconnected");
     };
   }, [pair, interval]);
@@ -489,11 +556,16 @@ export function useBinanceDepth(symbol: string, levels: 5 | 10 | 20 = 20) {
       }
 
       ws.onopen = () => {
+        if (closedByUser) {
+          ws?.close();
+          return;
+        }
         attempt = 0;
         setStatus("live");
       };
 
       ws.onmessage = (ev) => {
+        if (closedByUser) return;
         try {
           const msg = JSON.parse(ev.data) as WsDepthPayload;
           if (!msg.bids || !msg.asks) return;
@@ -504,7 +576,7 @@ export function useBinanceDepth(symbol: string, levels: 5 | 10 | 20 = 20) {
       };
 
       ws.onerror = () => {
-        setStatus("reconnecting");
+        if (!closedByUser) setStatus("reconnecting");
       };
 
       ws.onclose = () => {
@@ -520,10 +592,125 @@ export function useBinanceDepth(symbol: string, levels: 5 | 10 | 20 = 20) {
       closedByUser = true;
       window.clearInterval(flushTimer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) ws.close();
+      safeCloseSocket(ws);
       setStatus("disconnected");
     };
   }, [baseSymbol, pair, levels]);
 
   return { depth, status };
+}
+
+interface WsAggTradePayload {
+  a: number;
+  p: string;
+  q: string;
+  T: number;
+  m: boolean;
+}
+
+export function useBinanceTrades(symbol: string, maxTrades = 20) {
+  const pair = toBinancePair(symbol);
+  const [trades, setTrades] = useState<BinanceTrade[]>([]);
+  const [status, setStatus] = useState<BinanceWsStatus>("disconnected");
+  const queueRef = useRef<BinanceTrade[]>([]);
+
+  useEffect(() => {
+    setTrades([]);
+    queueRef.current = [];
+    if (typeof window === "undefined" || !pair) {
+      setStatus("disconnected");
+      return;
+    }
+
+    let closedByUser = false;
+    let attempt = 0;
+    let baseIdx = 0;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    void fetchBinanceRecentTrades(symbol, maxTrades)
+      .then((initial) => {
+        if (!closedByUser) setTrades(initial.slice(0, maxTrades));
+      })
+      .catch(() => {});
+
+    const flushTimer = window.setInterval(() => {
+      if (queueRef.current.length === 0) return;
+      const incoming = queueRef.current;
+      queueRef.current = [];
+      setTrades((prev) => [...incoming.reverse(), ...prev].slice(0, maxTrades));
+    }, 120);
+
+    const scheduleReconnect = () => {
+      if (closedByUser) return;
+      setStatus("reconnecting");
+      const delayMs = Math.min(1000 * Math.pow(2, attempt), 15000);
+      attempt += 1;
+      baseIdx = (baseIdx + 1) % BINANCE_WS_BASES.length;
+      reconnectTimer = setTimeout(connect, delayMs);
+    };
+
+    const connect = () => {
+      if (closedByUser) return;
+      setStatus(attempt === 0 ? "connecting" : "reconnecting");
+      const url = `${BINANCE_WS_BASES[baseIdx]}/ws/${pair.toLowerCase()}@aggTrade`;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        scheduleReconnect();
+        return;
+      }
+
+      ws.onopen = () => {
+        if (closedByUser) {
+          ws?.close();
+          return;
+        }
+        attempt = 0;
+        setStatus("live");
+      };
+
+      ws.onmessage = (ev) => {
+        if (closedByUser) return;
+        try {
+          const msg = JSON.parse(ev.data) as WsAggTradePayload;
+          if (!msg.p || !msg.q) return;
+          const price = Number(msg.p);
+          const qty = Number(msg.q);
+          queueRef.current.push({
+            id: msg.a,
+            price,
+            qty,
+            quoteQty: price * qty,
+            time: msg.T,
+            isSell: Boolean(msg.m),
+          });
+        } catch {
+          // ignore malformed frames
+        }
+      };
+
+      ws.onerror = () => {
+        if (!closedByUser) setStatus("reconnecting");
+      };
+
+      ws.onclose = () => {
+        if (!closedByUser) {
+          scheduleReconnect();
+        }
+      };
+    };
+
+    connect();
+
+    return () => {
+      closedByUser = true;
+      window.clearInterval(flushTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      safeCloseSocket(ws);
+      setStatus("disconnected");
+    };
+  }, [pair, symbol, maxTrades]);
+
+  return { trades, status };
 }
