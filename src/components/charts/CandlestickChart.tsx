@@ -139,29 +139,29 @@ export function CandlestickChart({
       width: el.clientWidth,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? "#14211C" : "#FAFFFD" },
-        textColor: isDark ? "#8AA599" : "#567166",
+        background: { type: ColorType.Solid, color: isDark ? "#12151A" : "#FAFFFD" },
+        textColor: isDark ? "#8B95A7" : "#567166",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: isDark ? "#1E312A" : "#E5F2EC" },
-        horzLines: { color: isDark ? "#1E312A" : "#E5F2EC" },
+        vertLines: { color: isDark ? "#1C212A" : "#E5F2EC" },
+        horzLines: { color: isDark ? "#1C212A" : "#E5F2EC" },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
       },
       rightPriceScale: {
-        borderColor: isDark ? "#253B32" : "#CFE4D9",
+        borderColor: isDark ? "#232933" : "#CFE4D9",
       },
       timeScale: {
-        borderColor: isDark ? "#253B32" : "#CFE4D9",
+        borderColor: isDark ? "#232933" : "#CFE4D9",
         timeVisible: true,
         secondsVisible: false,
       },
     });
 
-    const upColor = isDark ? "#34D399" : "#059669";
-    const downColor = isDark ? "#F26D7D" : "#D9384E";
+    const upColor = isDark ? "#10B981" : "#059669";
+    const downColor = isDark ? "#F43F5E" : "#D9384E";
 
     const candleSeries = chart.addCandlestickSeries({
       upColor,

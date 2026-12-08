@@ -2,46 +2,46 @@
 
 :root,
 [data-theme="dark"] {
-  --bg-canvas: #0d1714;
-  --bg-rail: #09120f;
-  --bg-surface: #14211c;
-  --bg-elevated: #1c2e27;
-  --bg-hover: #243b32;
+  --bg-canvas: #0b0d10;
+  --bg-rail: #090b0e;
+  --bg-surface: #12151a;
+  --bg-elevated: #191d24;
+  --bg-hover: #222731;
 
-  --gradient-page: linear-gradient(155deg, #11201a, #0b1411 65%);
-  --gradient-rail: linear-gradient(155deg, #0f1b17, #09120f);
-  --gradient-surface: linear-gradient(150deg, #182923, #13201b);
-  --gradient-raised: linear-gradient(150deg, #21372f, #1a2c25);
-  --gradient-input: linear-gradient(155deg, #101d18, #14221d);
-  --gradient-action: linear-gradient(155deg, #34d399, #10b981);
-  --gradient-action-hover: linear-gradient(155deg, #4ade80, #16a34a);
+  --gradient-page: linear-gradient(155deg, #0f1217, #0a0c0f 65%);
+  --gradient-rail: linear-gradient(155deg, #0d1014, #090b0e);
+  --gradient-surface: linear-gradient(150deg, #161a21, #111419);
+  --gradient-raised: linear-gradient(150deg, #1e232c, #171b22);
+  --gradient-input: linear-gradient(155deg, #0e1116, #12161c);
+  --gradient-action: linear-gradient(155deg, #22c55e, #10b981);
+  --gradient-action-hover: linear-gradient(155deg, #34d399, #059669);
 
-  --border-subtle: #253b32;
-  --border-strong: #39574b;
+  --border-subtle: #232933;
+  --border-strong: #353d4b;
 
-  --text-primary: #e4f2ec;
-  --text-secondary: #b9cfc5;
-  --text-muted: #8aa599;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b95a7;
 
-  --accent-primary: #34d399;
-  --accent-hover: #10b981;
-  --accent-on-primary: #071711;
-  --accent-soft: rgba(52, 211, 153, 0.12);
-  --accent-text: #6ee7b7;
+  --accent-primary: #10b981;
+  --accent-hover: #059669;
+  --accent-on-primary: #06140e;
+  --accent-soft: rgba(16, 185, 129, 0.13);
+  --accent-text: #34d399;
 
-  --danger: #f6a8ae;
-  --danger-soft: rgba(242, 109, 125, 0.14);
-  --warning: #e2c37c;
-  --warning-soft: rgba(226, 195, 124, 0.14);
-  --info: #75d6c2;
-  --info-soft: rgba(117, 214, 194, 0.14);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.13);
 
-  --material-edge: inset 0 0 0 1px rgba(167, 243, 208, 0.065);
-  --material-action-glow: 0 0 0 4px rgba(52, 211, 153, 0.14);
-  --material-focus-ring: 0 0 0 5px rgba(52, 211, 153, 0.18);
-  --elevation-1: 0 2px 5px rgba(0, 0, 0, 0.18), 0 8px 20px rgba(0, 0, 0, 0.12);
-  --elevation-2: 0 4px 10px rgba(0, 0, 0, 0.22), 0 12px 30px rgba(0, 0, 0, 0.16);
-  --elevation-3: 0 6px 15px rgba(0, 0, 0, 0.26), 0 18px 40px rgba(0, 0, 0, 0.2);
+  --material-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.055);
+  --material-action-glow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+  --material-focus-ring: 0 0 0 5px rgba(16, 185, 129, 0.2);
+  --elevation-1: 0 2px 5px rgba(0, 0, 0, 0.22), 0 8px 20px rgba(0, 0, 0, 0.16);
+  --elevation-2: 0 4px 10px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.2);
+  --elevation-3: 0 6px 15px rgba(0, 0, 0, 0.34), 0 18px 40px rgba(0, 0, 0, 0.24);
 
   --radius: 12px;
   --radius-lg: 22px;
