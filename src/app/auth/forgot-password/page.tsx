@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
           <h1 className="text-lg font-semibold">Account Recovery</h1>
         </div>
         <p className="mb-4 text-xs text-[var(--text-muted)]">
-          FR1.4: Single-use expiring recovery token; successful recovery revokes prior sessions.
+          Single-use expiring recovery token; successful recovery revokes prior sessions.
         </p>
 
         {error && (

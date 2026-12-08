@@ -108,18 +108,15 @@ export default function OnChainPage() {
       return;
     }
 
-    setValidationError("FR3.1: Enter a valid Ethereum 0x address (42 chars) or 0x transaction hash (66 chars).");
+    setValidationError("Enter a valid Ethereum 0x address (42 chars) or 0x transaction hash (66 chars).");
   };
 
   return (
-    <AppShell
-      title="On-Chain Intelligence Engine"
-      subtitle="UI-03: Selected Ethereum transfers, smart-money clusters, confirmation state, and address relationships"
-    >
+    <AppShell title="On-Chain Intelligence">
       <div className="space-y-6">
         <Card
           title="Ethereum Address & Transaction Lookup"
-          subtitle="BR-12: Graph edges represent observed transfers; unverified ownership remains Unknown identity"
+          subtitle="Graph edges represent observed transfers; unverified ownership remains Unknown identity"
           action={<StatusPill status={wsStatus} label={`On-chain WS: ${wsStatus}`} />}
         >
           <form onSubmit={handleLookup} className="flex flex-col gap-3 sm:flex-row">
@@ -220,7 +217,7 @@ export default function OnChainPage() {
         )}
 
         {selectedTxs.length > 0 && (
-          <Card title={`Transaction ${shortenHash(selectedTxs[0].tx_hash, 10, 8)}`} subtitle="FR3.1 / FR3.4">
+          <Card title={`Transaction ${shortenHash(selectedTxs[0].tx_hash, 10, 8)}`} subtitle="Transfer details">
             <div className="divide-y divide-[var(--border-subtle)] text-xs">
               {selectedTxs.map((tx) => (
                 <div key={tx.id} className="grid gap-3 py-2 sm:grid-cols-4">
@@ -252,7 +249,7 @@ export default function OnChainPage() {
         {graph && (
           <Card
             title={`Observed Transfer Cluster: ${shortenHash(graph.center_address || query, 8, 6)}`}
-            subtitle="FR3.3 & USE-03: Visual graph paired with accessible table alternative"
+            subtitle="Observed transfer graph and table view"
           >
             {graph.edges.length === 0 ? (
               <DataState state="empty" title="No observed transfer edges for this address" />

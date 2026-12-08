@@ -164,7 +164,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <AppShell title="Alerts & Account Settings" subtitle="UI-07: In-app alerts, watchlist, theme, MFA, password, and audit trail">
+    <AppShell title="Settings & Alerts">
       <div className="space-y-6">
         {statusMsg && (
           <div role="status" className="rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--accent-text)]">
@@ -175,7 +175,7 @@ export default function SettingsPage() {
         <section id="alerts">
           <Card
             title="In-App Alerts & Notifications"
-            subtitle="FR6.4: Retained even if external push delivery fails"
+            subtitle="Retained even if external push delivery fails"
             action={
               alerts.some((a) => !a.read_at) ? (
                 <button
@@ -224,7 +224,7 @@ export default function SettingsPage() {
         </section>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="Watchlist, Appearance & Preferences" subtitle="FR1.5 & UIR-02">
+          <Card title="Watchlist, Appearance & Preferences" subtitle="Theme, symbols, and notifications">
             <form onSubmit={savePreferences} className="space-y-4 text-xs">
               <div>
                 <span className="block font-medium text-[var(--text-secondary)]">Theme</span>
@@ -313,7 +313,7 @@ export default function SettingsPage() {
             </form>
           </Card>
 
-          <Card title="Security, Password & MFA" subtitle="FR1.3–FR1.5">
+          <Card title="Security, Password & MFA" subtitle="Two-factor authentication and credentials">
             <div className="space-y-4 text-xs">
               <div className="flex items-center justify-between">
                 <span>TOTP Multi-Factor Authentication</span>
@@ -489,7 +489,7 @@ export default function SettingsPage() {
           </Card>
         </div>
 
-        <Card title="Personal Security Audit Trail" subtitle="FR1.3: Immutable record of your security-relevant actions">
+        <Card title="Personal Security Audit Trail" subtitle="Record of your security-relevant actions">
           {myAudit.length === 0 ? (
             <DataState state="empty" title="No personal audit events recorded" />
           ) : (
@@ -524,7 +524,7 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={deleteOpen}
         title="Request Account Deletion?"
-        description="FR1.5: Eligible user-linked records will be removed under the documented retention policy while preserving permitted audit obligations."
+        description="Eligible user-linked records will be removed under our retention policy while preserving audit obligations."
         confirmLabel="Confirm Deletion"
         danger
         onConfirm={() => void handleDeleteAccount()}

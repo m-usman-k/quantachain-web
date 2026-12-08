@@ -33,7 +33,7 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError && (err.status === 429 || err.status === 423)) {
         setError(
-          "SEC-03: Sign-in is temporarily restricted after repeated failed attempts. Please wait 15 minutes or use account recovery."
+          "Sign-in is temporarily restricted after repeated failed attempts. Please wait 15 minutes or use account recovery."
         );
       } else {
         setError(err instanceof ApiError ? err.message : "Unable to sign in.");
@@ -78,7 +78,7 @@ export default function LoginPage() {
           </span>
           <div>
             <h1 className="text-lg font-semibold text-[var(--text-primary)]">Sign in to QuantaChain</h1>
-            <p className="text-xs text-[var(--text-muted)]">UI-01: Access control & session management</p>
+            <p className="text-xs text-[var(--text-muted)]">Access your account</p>
           </div>
         </div>
 

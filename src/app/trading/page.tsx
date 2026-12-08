@@ -163,10 +163,7 @@ export default function TradingPage() {
   };
 
   return (
-    <AppShell
-      title="Spot Paper Trading Terminal"
-      subtitle="UI-09: Binance-style spot ticket, weighted-average cost PnL, and 5s stale-quote protection"
-    >
+    <AppShell title="Spot Paper Trading">
       <div className="space-y-4">
         <SimulationBanner />
 
@@ -399,13 +396,13 @@ export default function TradingPage() {
 
               {/* Right 4 Cols: Binance Spot Order Ticket */}
               <div className="lg:col-span-4">
-                <Card title="Spot Order Ticket" subtitle="FR9.2 & BR-09: Review & confirm required">
+                <Card title="Spot Order">
                   <div className="space-y-3.5 text-xs">
                     {quoteStale && (
                       <DataState
                         state="stale"
                         title="Quote older than 5 seconds"
-                        message="BR-09: Refresh quote before submitting a simulated market fill."
+                        message="Refresh quote before submitting a market order."
                         onRetry={() => void load()}
                       />
                     )}
@@ -576,9 +573,9 @@ export default function TradingPage() {
 
       <ConfirmDialog
         open={reviewOpen}
-        title="Review & Confirm Simulated Order"
-        description="FR9.2: This is a virtual paper-trading order. No real funds or exchange orders are transmitted."
-        confirmLabel="Confirm Paper Order"
+        title="Confirm Paper Order"
+        description="Virtual paper-trading order. No real funds or exchange orders are sent."
+        confirmLabel="Confirm Order"
         loading={submitting}
         onConfirm={() => void handleConfirmOrder()}
         onCancel={() => setReviewOpen(false)}

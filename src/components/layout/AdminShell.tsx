@@ -47,7 +47,7 @@ export function AdminShell({
   if (!user || !isAdmin) {
     return (
       <div className="mx-auto flex min-h-screen max-w-xl items-center justify-center p-6">
-        <Card title="Administrator Access Required" subtitle="BR-01: Server-enforced Role-Based Access Control">
+        <Card title="Administrator Access Required" subtitle="Server-enforced Role-Based Access Control">
           <div className="flex items-start gap-3 text-sm text-[var(--text-secondary)]">
             <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--danger)]" aria-hidden="true" />
             <div>

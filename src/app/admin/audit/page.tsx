@@ -49,7 +49,7 @@ export default function AdminAuditPage() {
   };
 
   return (
-    <AdminShell title="Audit Trail & Application Logs" subtitle="FR7.5 & SEC-05: Protected security & admin audit events">
+    <AdminShell title="Audit Trail & Logs" subtitle="Protected security & administrative audit events">
       <div className="space-y-6">
         <Card
           title="Hash-Chained Audit Events"

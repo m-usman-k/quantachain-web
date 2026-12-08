@@ -82,10 +82,7 @@ export default function SentimentPage() {
   );
 
   return (
-    <AppShell
-      title="News & Sentiment Analysis"
-      subtitle="UI-04: Local classifier scores, geopolitical events, social signals, and publication vs availability times"
-    >
+    <AppShell title="News & Sentiment">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
@@ -105,7 +102,7 @@ export default function SentimentPage() {
             ))}
           </div>
           <span className="text-xs text-[var(--text-muted)]">
-            FR4.4: Observed time-series association — not proven causal price effect
+            Observed time-series association — not proven causal price effect
           </span>
         </div>
 
@@ -268,7 +265,7 @@ export default function SentimentPage() {
             <div className="grid gap-6 lg:grid-cols-2">
               <Card
                 title="Geopolitical & Regulatory Events"
-                subtitle="FR4.4: Event categories with observed market associations"
+                subtitle="Event categories with observed market associations"
               >
                 {events.length === 0 ? (
                   <DataState state="empty" title="No geopolitical events recorded" />
@@ -290,7 +287,7 @@ export default function SentimentPage() {
                 )}
               </Card>
 
-              <Card title="Deduplicated Social Signals" subtitle="FR2.4: Sanitized community posts">
+              <Card title="Deduplicated Social Signals" subtitle="Sanitized community posts">
                 {social.length === 0 ? (
                   <DataState state="empty" title="No social signals recorded" />
                 ) : (
@@ -315,7 +312,7 @@ export default function SentimentPage() {
 
             <Card
               title="Grouped News Evidence"
-              subtitle="FR2.5 & BR-04: Publication time and availability/analysis time remain distinct"
+              subtitle="Publication time and availability/analysis time remain distinct"
               action={
                 <input
                   type="search"

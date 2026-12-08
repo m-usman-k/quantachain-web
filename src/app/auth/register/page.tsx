@@ -58,7 +58,7 @@ export default function RegisterPage() {
           </span>
           <div>
             <h1 className="text-lg font-semibold text-[var(--text-primary)]">Create QuantaChain Account</h1>
-            <p className="text-xs text-[var(--text-muted)]">FR1.1: Retail researcher registration</p>
+            <p className="text-xs text-[var(--text-muted)]">Create your researcher account</p>
           </div>
         </div>
 

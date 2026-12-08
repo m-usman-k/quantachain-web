@@ -71,7 +71,7 @@ export default function AdminModelsPage() {
   };
 
   return (
-    <AdminShell title="Model Release & Policy Controls" subtitle="FR7.3 & BR-05: Pause, resume, override, or configure forecasting weights">
+    <AdminShell title="Model Controls" subtitle="Pause, resume, override, or configure forecasting weights">
       <div className="space-y-6">
         <Card
           title="Registered AI Models"
@@ -195,7 +195,7 @@ export default function AdminModelsPage() {
       <ConfirmDialog
         open={Boolean(overrideTarget)}
         title={`Override ${overrideTarget ?? ""}`}
-        description="BR-05: Provide JSON override object (applied for 60 minutes)."
+        description="Provide JSON override object (applied for 60 minutes)."
         confirmLabel="Apply Override"
         onConfirm={() => void confirmOverride()}
         onCancel={() => setOverrideTarget(null)}

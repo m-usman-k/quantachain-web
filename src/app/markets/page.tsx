@@ -94,13 +94,9 @@ export default function MarketsPage() {
   const maxBidAmt = Math.max(...(depth?.bids.slice(0, 8).map((b) => b.amount) ?? [1]), 0.0001);
 
   return (
-    <AppShell
-      title="Markets & Exchange Terminal"
-      subtitle="UI-02: Live Binance spot candles, stacked order book depth, technical indicators, and feed freshness"
-    >
+    <AppShell title="Markets">
       <div className="space-y-4">
-        {/* Binance-style Ticker Header Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
           <div className="flex flex-wrap items-center gap-6">
             <div className="flex items-center gap-1.5">
               {(["BTC", "ETH"] as const).map((s) => (
@@ -167,7 +163,7 @@ export default function MarketsPage() {
           <DataState
             state="disconnected"
             title="Live market stream interrupted"
-            message="PER-07: Previously stored observations remain viewable with their timestamps while reconnecting."
+            message="Showing stored observations while reconnecting."
             onRetry={() => void load()}
           />
         )}
@@ -175,8 +171,8 @@ export default function MarketsPage() {
         {gapCount > 0 && (
           <DataState
             state="partial"
-            title={`${gapCount} missing interval gap(s) detected in ${interval} candle series`}
-            message="FR2.1 & FR2.2: Unrecovered candle gaps remain explicitly flagged rather than interpolated."
+            title={`${gapCount} missing interval(s) in ${interval} candle series`}
+            message="Unrecovered candle gaps remain flagged."
           />
         )}
 

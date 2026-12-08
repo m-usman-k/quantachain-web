@@ -126,10 +126,7 @@ export default function ResearchPage() {
   };
 
   return (
-    <AppShell
-      title="Interactive Research Portal"
-      subtitle="UI-08: Aligned multi-metric charts, multi-turn research assistant, and evidence-backed exports"
-    >
+    <AppShell title="Research Portal">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
@@ -257,7 +254,7 @@ export default function ResearchPage() {
           <div className="lg:col-span-3">
             <Card
               title="Bounded Multi-Turn Research Assistant"
-              subtitle="FR8.2 & BR-13: Resolves declared intents over authorized stored records"
+              subtitle="Resolves supported intents over authorized stored records"
             >
               <div className="mb-3 flex flex-wrap gap-2">
                 {DECLARED_INTENTS.map((intent) => (

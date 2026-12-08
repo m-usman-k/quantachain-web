@@ -33,7 +33,7 @@ export default function AdminSourcesPage() {
   const sources = ingestion?.sources ?? [];
 
   return (
-    <AdminShell title="Sources & Job Scheduler" subtitle="FR7.2 & PER-08: Ingestion source health and background workers">
+    <AdminShell title="Sources & Jobs" subtitle="Ingestion source health and background workers">
       <div className="space-y-6">
         <Card
           title="Ingestion Sources"

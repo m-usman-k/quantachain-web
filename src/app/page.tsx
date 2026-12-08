@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, CandlestickChart, Newspaper, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge, Card, DataState, StatusPill } from "@/components/ui/Primitives";
 import { marketApi, type MarketOverview } from "@/modules/market/api";
@@ -27,7 +26,7 @@ export default function DashboardPage() {
       setOverview(ov);
       setMatrixRows(matrix?.rows ?? []);
     } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError("Failed to load dashboard"));
+      setError(err instanceof ApiError ? err : new ApiError("Failed to load market overview"));
     } finally {
       setLoading(false);
     }
@@ -37,182 +36,186 @@ export default function DashboardPage() {
     void load();
   }, [load]);
 
-  const primaryAssets = overview?.assets?.filter((a) => ["BTC", "ETH", "BTCUSDT", "ETHUSDT"].includes(a.symbol)) ?? [];
+  const assets = overview?.assets ?? [];
   const stale = overview ? isMarketStale(overview.generated_at) : false;
 
   return (
-    <AppShell
-      title="Research & Risk Overview"
-      subtitle="Timestamped market observations, local sentiment, 24h volatility forecasts, and risk evidence"
-    >
-      {loading && <DataState state="loading" title="Loading market overview…" />}
+    <AppShell title="Market Overview">
+      {loading && <DataState state="loading" title="Loading markets…" />}
 
       {!loading && error && (
         <DataState
           state={error.isOffline ? "disconnected" : "failed"}
-          title={error.isOffline ? "Backend API unreachable" : "Unable to load overview"}
+          title={error.isOffline ? "API unreachable" : "Unable to load market overview"}
           message={error.message}
           onRetry={() => void load()}
         />
       )}
 
       {!loading && !error && overview && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {stale && (
             <DataState
               state="stale"
-              title="Market snapshot is stale"
-              message={`Last generated at ${formatUtcDate(overview.generated_at)}. Live updates require an active backend stream.`}
+              title="Market snapshot is outdated"
+              message={`Last updated ${formatUtcDate(overview.generated_at)}`}
               onRetry={() => void load()}
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card title="Market Cap" subtitle="Observed global aggregate">
-              <div className="tabular-nums text-2xl font-bold">
-                {formatCompact(overview.pulse.total_market_cap_usd)}
+          {/* Binance-style Single Horizontal Stats Bar */}
+          <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+            <div className="px-4 py-3">
+              <div className="text-[11px] text-[var(--text-muted)]">Market Cap</div>
+              <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+                <span className="text-sm font-semibold">{formatCompact(overview.pulse.total_market_cap_usd)}</span>
+                <span
+                  className={`text-xs ${
+                    (overview.pulse.market_cap_change_24h_pct ?? 0) >= 0
+                      ? "text-[var(--accent-text)]"
+                      : "text-[var(--danger)]"
+                  }`}
+                >
+                  {formatPercent(overview.pulse.market_cap_change_24h_pct)}
+                </span>
               </div>
-              <div className="mt-1 text-xs text-[var(--text-muted)]">
-                24h change: {formatPercent(overview.pulse.market_cap_change_24h_pct)}
-              </div>
-            </Card>
+            </div>
 
-            <Card title="24h Volume" subtitle="Reported exchange volume">
-              <div className="tabular-nums text-2xl font-bold">
+            <div className="px-4 py-3">
+              <div className="text-[11px] text-[var(--text-muted)]">24h Volume</div>
+              <div className="mt-1 tabular-nums text-sm font-semibold">
                 {formatCompact(overview.pulse.total_volume_24h_usd)}
               </div>
-              <div className="mt-1 text-xs text-[var(--text-muted)]">
-                BTC Dom: {overview.pulse.btc_dominance_pct?.toFixed(1) ?? "—"}% · ETH:{" "}
-                {overview.pulse.eth_dominance_pct?.toFixed(1) ?? "—"}%
-              </div>
-            </Card>
+            </div>
 
-            <Card title="Vibe Index" subtitle="Local sentiment snapshot (0–100)">
-              <div className="flex items-baseline gap-2">
-                <span className="tabular-nums text-2xl font-bold">
-                  {overview.global_sentiment.index?.toFixed(0) ?? "—"}
+            <div className="px-4 py-3">
+              <div className="text-[11px] text-[var(--text-muted)]">BTC Dominance</div>
+              <div className="mt-1 tabular-nums text-sm font-semibold">
+                {overview.pulse.btc_dominance_pct?.toFixed(1) ?? "—"}%
+                <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
+                  ETH {overview.pulse.eth_dominance_pct?.toFixed(1) ?? "—"}%
                 </span>
-                <Badge tone="info">{overview.global_sentiment.label ?? "Unavailable"}</Badge>
               </div>
-              <div className="mt-1 text-xs text-[var(--text-muted)]">
-                As of {formatUtcDate(overview.global_sentiment.as_of)}
-              </div>
-            </Card>
+            </div>
 
-            <Card title="Ingestion Pipeline" subtitle="Background workers">
-              <div className="flex items-center justify-between">
+            <div className="px-4 py-3">
+              <div className="text-[11px] text-[var(--text-muted)]">Sentiment Index</div>
+              <div className="mt-1 flex items-center gap-2 tabular-nums">
+                <span className="text-sm font-semibold">{overview.global_sentiment.index?.toFixed(0) ?? "—"}</span>
+                <Badge>{overview.global_sentiment.label ?? "—"}</Badge>
+              </div>
+            </div>
+
+            <div className="px-4 py-3">
+              <div className="text-[11px] text-[var(--text-muted)]">Market Feed</div>
+              <div className="mt-1.5">
                 <StatusPill
-                  status={overview.ingestion_active ? "live" : "degraded"}
-                  label={overview.ingestion_active ? "Active" : "Paused / Degraded"}
+                  status={overview.ingestion_active ? "live" : "stale"}
+                  label={overview.ingestion_active ? "Active" : "Syncing"}
                 />
               </div>
-              <div className="mt-2 text-xs text-[var(--text-muted)]">
-                Snapshot: {formatUtcDate(overview.generated_at)}
-              </div>
-            </Card>
+            </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card
-              title="Scoped Primary Assets (BTC & ETH)"
-              subtitle="Observed exchange prices — separate from forecasts"
-              action={
-                <Link href="/markets" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline">
-                  Markets <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              }
-            >
-              {primaryAssets.length === 0 ? (
-                <DataState state="empty" title="No primary assets returned" />
-              ) : (
-                <div className="divide-y divide-[var(--border-subtle)]">
-                  {primaryAssets.map((asset) => (
-                    <div key={asset.symbol} className="flex items-center justify-between py-3">
-                      <div>
-                        <div className="font-semibold">{asset.symbol}</div>
-                        <div className="text-xs text-[var(--text-muted)]">
-                          Updated {formatUtcDate(asset.price_updated_at)}
-                        </div>
-                      </div>
-                      <div className="text-right tabular-nums">
-                        <div className="font-semibold">{formatCurrency(asset.price)}</div>
-                        <div
-                          className={`text-xs ${
+          {/* Spot Markets Table */}
+          <Card
+            title="Spot Markets"
+            action={
+              <Link href="/markets" className="text-xs font-medium text-[var(--accent-text)] hover:underline">
+                View All Markets
+              </Link>
+            }
+          >
+            {assets.length === 0 ? (
+              <DataState state="empty" title="No market assets available" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                    <tr>
+                      <th className="py-2 pr-3">Name</th>
+                      <th className="py-2 pr-3">Price</th>
+                      <th className="py-2 pr-3">24h Change</th>
+                      <th className="py-2 pr-3">24h Volume</th>
+                      <th className="py-2 pr-3">Market Cap</th>
+                      <th className="py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
+                    {assets.map((asset) => (
+                      <tr key={asset.symbol} className="hover:bg-[var(--bg-hover)]">
+                        <td className="py-2.5 pr-3">
+                          <span className="font-semibold text-[var(--text-primary)]">{asset.symbol}</span>
+                          <span className="ml-2 text-[var(--text-muted)]">{asset.name}</span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-medium">{formatCurrency(asset.price)}</td>
+                        <td
+                          className={`py-2.5 pr-3 font-medium ${
                             (asset.change_24h_pct ?? 0) >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"
                           }`}
                         >
                           {formatPercent(asset.change_24h_pct)}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
+                        </td>
+                        <td className="py-2.5 pr-3">{formatCompact(asset.volume_24h)}</td>
+                        <td className="py-2.5 pr-3">{formatCompact(asset.market_cap)}</td>
+                        <td className="py-2.5 text-right">
+                          <Link href="/trading" className="font-medium text-[var(--accent-text)] hover:underline">
+                            Trade
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
 
-            <Card
-              title="24h Volatility & Price Forecasts"
-              subtitle="Inferred model outputs — distinct from observed market data"
-              action={
-                <Link href="/forecasts" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline">
-                  Forecasts <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              }
-            >
-              {matrixRows.length === 0 ? (
-                <DataState state="empty" title="No active forecasts published" message="Run forecast worker or inspect /forecasts for model status." />
-              ) : (
-                <div className="divide-y divide-[var(--border-subtle)]">
-                  {matrixRows.slice(0, 4).map((row) => {
-                    const h24 = row.horizons.find((h) => h.horizon === "24h") ?? row.horizons[0];
-                    if (!h24) return null;
-                    return (
-                      <div key={row.symbol} className="flex items-center justify-between py-3">
-                        <div>
-                          <div className="flex items-center gap-2 font-medium">
-                            <span>{row.pair}</span>
-                            <Badge>{h24.horizon}</Badge>
-                          </div>
-                          <div className="text-xs text-[var(--text-muted)]">
-                            Model: {h24.model} · Cutoff {formatUtcDate(h24.created_at)}
-                          </div>
-                        </div>
-                        <div className="text-right tabular-nums">
-                          <div className="font-semibold">{formatCurrency(h24.target_price)}</div>
-                          <div className="text-xs text-[var(--text-secondary)]">
-                            {h24.direction} ({formatPercent(h24.change_pct)})
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Link href="/markets" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 hover:border-[var(--accent-primary)]">
-              <CandlestickChart className="h-5 w-5 text-[var(--accent-text)]" />
-              <div className="mt-2 font-medium">Markets &amp; OHLCV</div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Candles, order book depth, and live stream status.</p>
-            </Link>
-            <Link href="/sentiment" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 hover:border-[var(--accent-primary)]">
-              <Newspaper className="h-5 w-5 text-[var(--accent-text)]" />
-              <div className="mt-2 font-medium">News &amp; Sentiment</div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Published vs available times, grouped stories.</p>
-            </Link>
-            <Link href="/forecasts" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 hover:border-[var(--accent-primary)]">
-              <BarChart3 className="h-5 w-5 text-[var(--accent-text)]" />
-              <div className="mt-2 font-medium">24h Forecasts</div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Realised volatility &amp; baseline comparisons.</p>
-            </Link>
-            <Link href="/risk" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 hover:border-[var(--accent-primary)]">
-              <ShieldAlert className="h-5 w-5 text-[var(--accent-text)]" />
-              <div className="mt-2 font-medium">Risk &amp; Contract Scan</div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Category evidence, Slither findings, and alerts.</p>
-            </Link>
-          </div>
+          {/* 24h Forecasts Table */}
+          <Card
+            title="24h Volatility & Price Forecasts"
+            action={
+              <Link href="/forecasts" className="text-xs font-medium text-[var(--accent-text)] hover:underline">
+                Details
+              </Link>
+            }
+          >
+            {matrixRows.length === 0 ? (
+              <DataState state="empty" title="No forecasts available" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                    <tr>
+                      <th className="py-2 pr-3">Pair</th>
+                      <th className="py-2 pr-3">Horizon</th>
+                      <th className="py-2 pr-3">Target</th>
+                      <th className="py-2 pr-3">Direction</th>
+                      <th className="py-2">Model</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
+                    {matrixRows.map((row) => {
+                      const h24 = row.horizons.find((h) => h.horizon === "24h") ?? row.horizons[0];
+                      return (
+                        <tr key={row.symbol} className="hover:bg-[var(--bg-hover)]">
+                          <td className="py-2.5 pr-3 font-semibold">{row.pair}</td>
+                          <td className="py-2.5 pr-3">{h24?.horizon ?? "—"}</td>
+                          <td className="py-2.5 pr-3">{formatCurrency(h24?.target_price)}</td>
+                          <td className="py-2.5 pr-3">
+                            <Badge tone={h24?.direction === "up" ? "success" : h24?.direction === "down" ? "danger" : "neutral"}>
+                              {h24?.direction ?? "—"}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 text-[var(--text-muted)]">{h24?.model ?? "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
         </div>
       )}
     </AppShell>

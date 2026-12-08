@@ -45,7 +45,7 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <AdminShell title="User & Access Administration" subtitle="FR7.4 & SEC-02: Role updates, suspension, MFA reset, and session revocation">
+    <AdminShell title="User Administration" subtitle="Role updates, suspension, MFA reset, and session revocation">
       <Card title="Registered Accounts">
         {loading ? (
           <DataState state="loading" title="Loading users…" />
@@ -132,7 +132,7 @@ export default function AdminUsersPage() {
             ? `Change role for ${pendingAction.user.email}?`
             : `${pendingAction?.user.is_active ? "Suspend" : "Activate"} ${pendingAction?.user.email}?`
         }
-        description="FR7.4 & SEC-02: Access changes are audited and revoke affected sessions."
+        description="Access changes are audited and revoke affected sessions."
         confirmLabel="Confirm Change"
         danger={pendingAction?.user.is_active && pendingAction?.type === "active"}
         onConfirm={() => void confirmAction()}

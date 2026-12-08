@@ -129,10 +129,7 @@ export default function RiskPage() {
   };
 
   return (
-    <AppShell
-      title="Risk Assessment & Contract Analysis"
-      subtitle="UI-06: Category-separated risk evidence, Slither/SWC static findings, DEX pair watcher, and AML blacklist"
-    >
+    <AppShell title="Risk & Contract Analysis">
       <div className="space-y-6">
         {stats && (
           <div className="grid gap-4 sm:grid-cols-4">
@@ -155,7 +152,7 @@ export default function RiskPage() {
 
         <Card
           title="Smart Contract & Token Risk Inspector"
-          subtitle="FR6.1–FR6.3 & BR-06: Unsupported contracts yield Not Assessed — never an implied safe result"
+          subtitle="Unsupported contracts yield Not Assessed rather than an implied safe result"
           action={
             <div className="flex gap-1 text-xs">
               <button
@@ -292,7 +289,7 @@ export default function RiskPage() {
         )}
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Risk & Fraud Alerts" subtitle="FR6.4 & FR6.5: Deduplicated alerts with independent finding retention">
+          <Card title="Risk & Fraud Alerts" subtitle="Deduplicated alerts with finding retention">
             {loading ? (
               <DataState state="loading" title="Loading alerts…" />
             ) : alerts.length === 0 ? (
@@ -330,7 +327,7 @@ export default function RiskPage() {
             )}
           </Card>
 
-          <Card title="Watched DEX Liquidity Pairs" subtitle="FR6.1: Monitor liquidity withdrawals & rug-pull signals">
+          <Card title="Watched DEX Liquidity Pairs" subtitle="Monitor liquidity withdrawals & rug-pull signals">
             <form onSubmit={handleAddPair} className="mb-3 flex flex-wrap gap-2 text-xs">
               <input
                 type="text"

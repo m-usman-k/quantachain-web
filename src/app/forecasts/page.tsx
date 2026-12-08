@@ -79,10 +79,7 @@ export default function ForecastsPage() {
   const expired = isForecastExpired(h24?.target_time);
 
   return (
-    <AppShell
-      title="AI Prediction & 24h Volatility Forecasting"
-      subtitle="UI-05: 24h realised-volatility target, cross-timeframe matrix, prediction cutoff, and PDF reports"
-    >
+    <AppShell title="Forecasts">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
@@ -134,7 +131,7 @@ export default function ForecastsPage() {
               <DataState
                 state="stale"
                 title="Published forecast horizon has expired"
-                message="PER-07 & FR5.3: Target window has passed without a newer forecast replacement."
+                message="Target window has passed without a newer forecast replacement."
                 onRetry={() => void load()}
               />
             )}
@@ -168,7 +165,7 @@ export default function ForecastsPage() {
                 </p>
               </Card>
 
-              <Card title="Active Forecaster" subtitle="FR5.3: Model provenance & status">
+              <Card title="Active Forecaster" subtitle="Model provenance & status">
                 <div className="flex items-center gap-2">
                   <Badge tone="success">{forecast.model.forecaster}</Badge>
                   <span className="text-xs text-[var(--text-secondary)]">
@@ -183,7 +180,7 @@ export default function ForecastsPage() {
 
             <Card
               title={`${forecast.pair} Forecast Trajectory & Interval`}
-              subtitle="UIR-03: Dashed trajectory & cutoff marker distinguish inferred forecasts from observed prices"
+              subtitle="Dashed trajectory & cutoff marker distinguish forecasts from observed prices"
             >
               {path.length === 0 ? (
                 <DataState
@@ -265,7 +262,7 @@ export default function ForecastsPage() {
             <div className="grid gap-4 lg:grid-cols-2">
               <Card
                 title="Evaluation Summary by Horizon"
-                subtitle="FR5.4 & FR5.5: Directional accuracy and MAPE across evaluated windows"
+                subtitle="Directional accuracy and MAPE across evaluated windows"
               >
                 {accuracyBuckets.length === 0 ? (
                   <DataState state="empty" title="No recorded evaluation summary" />
@@ -325,7 +322,7 @@ export default function ForecastsPage() {
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card title={`Past 24h Forecast History (${symbol})`} subtitle="FR5.5: Original versioned predictions vs realised outcomes">
+              <Card title={`Past 24h Forecast History (${symbol})`} subtitle="Versioned predictions vs realised outcomes">
                 {history.length === 0 ? (
                   <DataState state="empty" title="No historical forecasts evaluated yet" />
                 ) : (

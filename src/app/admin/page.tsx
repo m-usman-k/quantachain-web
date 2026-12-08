@@ -60,7 +60,7 @@ export default function AdminHealthPage() {
   const memPct = typeof metrics?.memory?.percent === "number" ? `${metrics.memory.percent.toFixed(1)}%` : "—";
 
   return (
-    <AdminShell title="System Health & Telemetry" subtitle="FR7.1: Service health, CPU/RAM metrics, and provider quotas">
+    <AdminShell title="System Health" subtitle="Service health, CPU/RAM metrics, and provider quotas">
       {loading && <DataState state="loading" title="Loading system health…" />}
       {!loading && error && (
         <DataState state={error.isOffline ? "disconnected" : "failed"} message={error.message} onRetry={() => void load()} />
