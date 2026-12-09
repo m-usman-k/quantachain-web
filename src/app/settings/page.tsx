@@ -167,9 +167,45 @@ export default function SettingsPage() {
     <AppShell title="Settings & Alerts">
       <div className="space-y-6">
         {statusMsg && (
-          <div role="status" className="rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--accent-text)]">
+          <div role="status" className="rounded-[12px] border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--accent-text)]">
             {statusMsg}
           </div>
+        )}
+
+        {user && (
+          <section className="sp-card flex flex-wrap items-center justify-between gap-4 p-6">
+            <div className="flex items-center gap-4">
+              <span
+                className="sp-mono flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold text-[var(--accent-on-primary)]"
+                style={{ background: "var(--gradient-action)", boxShadow: "var(--material-edge)" }}
+              >
+                {(user.full_name || user.email || "U")
+                  .split(/[\s@._-]+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() ?? "")
+                  .join("") || "QC"}
+              </span>
+              <div>
+                <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                  {user.full_name || user.email.split("@")[0]}
+                </h1>
+                <p className="sp-mono text-xs text-[var(--text-muted)]">{user.email}</p>
+                <p className="sp-mono mt-1 text-[11px] text-[var(--text-muted)]">
+                  Member since {formatUtcDate(user.created_at)}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="info">{user.role === "admin" ? "Administrator" : "Researcher"}</Badge>
+              <Badge tone={user.mfa_enabled ? "success" : "neutral"}>
+                {user.mfa_enabled ? "MFA Enabled" : "MFA Disabled"}
+              </Badge>
+              <Badge tone={user.is_verified ? "success" : "warning"}>
+                {user.is_verified ? "Verified" : "Unverified"}
+              </Badge>
+            </div>
+          </section>
         )}
 
         <section id="alerts">
@@ -234,10 +270,8 @@ export default function SettingsPage() {
                       key={t}
                       type="button"
                       onClick={() => setTheme(t)}
-                      className={`rounded-lg px-3 py-1.5 capitalize ${
-                        theme === t
-                          ? "bg-[var(--accent-primary)] text-white"
-                          : "border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
+                      className={`h-9 px-3.5 text-xs capitalize ${
+                        theme === t ? "sp-btn-primary" : "sp-btn-secondary"
                       }`}
                     >
                       {t}

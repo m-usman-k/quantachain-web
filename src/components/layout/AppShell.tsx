@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { LogOut, Menu, Moon, Settings, ShieldCheck, Sun, TrendingUp, User, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
 import { Footer } from "@/components/layout/Footer";
@@ -29,8 +29,35 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement | null>(null);
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [profileOpen]);
+
+  const initials = (user?.full_name || user?.email || "U")
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 
   return (
     <div className="flex min-h-screen flex-col text-[var(--text-primary)]">
@@ -64,27 +91,129 @@ export function AppShell({
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             {isAuthenticated && user ? (
               <div className="hidden items-center gap-2 sm:flex">
-                <Link
-                  href="/settings"
-                  className="max-w-[160px] truncate rounded-[10px] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
-                >
-                  {user.full_name || user.email}
-                </Link>
                 {isAdmin && (
                   <Link
                     href="/admin"
-                    className="sp-pill bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-90"
+                    className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-[12px] border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/20"
                   >
-                    admin
+                    Admin
                   </Link>
                 )}
+
+                <div ref={profileRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setProfileOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={profileOpen}
+                    aria-label="Open profile menu"
+                    className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
+                      profileOpen
+                        ? "border-[var(--accent-primary)] text-[var(--accent-text)]"
+                        : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)]"
+                    }`}
+                    style={{ background: "var(--gradient-surface)", boxShadow: "var(--material-edge)" }}
+                  >
+                    <User className="h-4 w-4" aria-hidden="true" />
+                    <span
+                      className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[var(--accent-primary)] ring-2 ring-[var(--bg-canvas)]"
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {profileOpen && (
+                    <div
+                      role="menu"
+                      className="sp-card absolute right-0 top-12 z-50 w-72 p-4"
+                      style={{ boxShadow: "var(--material-edge), var(--elevation-3)" }}
+                    >
+                      <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3.5">
+                        <span
+                          className="sp-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-[var(--accent-on-primary)]"
+                          style={{ background: "var(--gradient-action)" }}
+                        >
+                          {initials || "QC"}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                            {user.full_name || user.email.split("@")[0]}
+                          </div>
+                          <div className="sp-mono truncate text-[11px] text-[var(--text-muted)]">{user.email}</div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
+                          {user.role === "admin" ? "Admin" : "Researcher"}
+                        </span>
+                        <span
+                          className={`sp-pill px-2.5 py-0.5 text-[10px] font-semibold ${
+                            user.mfa_enabled
+                              ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                              : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {user.mfa_enabled ? "MFA On" : "MFA Off"}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-3 text-xs">
+                        <Link
+                          href="/settings"
+                          role="menuitem"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
+                        >
+                          <Settings className="h-4 w-4" aria-hidden="true" />
+                          <span>Profile &amp; Security</span>
+                        </Link>
+                        <Link
+                          href="/trading"
+                          role="menuitem"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
+                        >
+                          <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                          <span>Paper Trading</span>
+                        </Link>
+                        {isAdmin && (
+                          <Link
+                            href="/admin"
+                            role="menuitem"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft)]"
+                          >
+                            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                            <span>Admin Console</span>
+                          </Link>
+                        )}
+                      </div>
+
+                      <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileOpen(false);
+                            void logout(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-xs font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
+                        >
+                          <LogOut className="h-4 w-4" aria-hidden="true" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => void logout(false)}
-                  className="sp-btn-secondary px-3.5 py-2 text-xs"
+                  className="sp-btn-secondary inline-flex h-10 items-center justify-center whitespace-nowrap px-3.5 text-xs"
                 >
                   Sign Out
                 </button>
@@ -93,13 +222,13 @@ export function AppShell({
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/auth/login"
-                  className="sp-btn-secondary whitespace-nowrap px-4 py-2 text-xs"
+                  className="sp-btn-secondary inline-flex h-10 items-center justify-center whitespace-nowrap px-4 text-xs"
                 >
                   Log In
                 </Link>
                 <Link
                   href="/auth/register"
-                  className="sp-btn-primary whitespace-nowrap px-4 py-2 text-xs"
+                  className="sp-btn-primary inline-flex h-10 items-center justify-center whitespace-nowrap px-4 text-xs"
                 >
                   Sign Up
                 </Link>
@@ -109,7 +238,7 @@ export function AppShell({
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)]"
               style={{ background: "var(--gradient-surface)", boxShadow: "var(--material-edge)" }}
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             >
@@ -118,7 +247,7 @@ export function AppShell({
 
             <button
               type="button"
-              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] lg:hidden"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] lg:hidden"
               style={{ background: "var(--gradient-surface)", boxShadow: "var(--material-edge)" }}
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
@@ -176,7 +305,7 @@ export function AppShell({
                 onClick={() => setMobileOpen(false)}
                 className="flex min-h-[44px] items-center rounded-[10px] px-3 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
-                settings
+                profile &amp; settings
               </Link>
               {isAdmin && (
                 <Link
@@ -196,7 +325,7 @@ export function AppShell({
                     setMobileOpen(false);
                     void logout(false);
                   }}
-                  className="sp-btn-secondary w-full py-2.5 text-xs"
+                  className="sp-btn-secondary h-10 w-full text-xs"
                 >
                   Sign Out
                 </button>
@@ -205,14 +334,14 @@ export function AppShell({
                   <Link
                     href="/auth/login"
                     onClick={() => setMobileOpen(false)}
-                    className="sp-btn-secondary py-2.5 text-center text-xs"
+                    className="sp-btn-secondary inline-flex h-10 items-center justify-center text-xs"
                   >
                     Log In
                   </Link>
                   <Link
                     href="/auth/register"
                     onClick={() => setMobileOpen(false)}
-                    className="sp-btn-primary py-2.5 text-center text-xs"
+                    className="sp-btn-primary inline-flex h-10 items-center justify-center text-xs"
                   >
                     Sign Up
                   </Link>
