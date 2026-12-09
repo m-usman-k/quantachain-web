@@ -66,13 +66,13 @@ export default function AdminHealthPage() {
   const handleTestAlert = async () => {
     try {
       const res = await adminApi.testAlert();
-      setAlertResult(`Test alert complete — email_sent=${res.email_sent}, admins_notified=${res.admins_notified}`);
+      setAlertResult(`Test alert complete: email_sent=${res.email_sent}, admins_notified=${res.admins_notified}`);
     } catch (err) {
       setAlertResult(err instanceof ApiError ? err.message : "Test alert failed.");
     }
   };
 
-  const memPct = typeof metrics?.memory?.percent === "number" ? `${metrics.memory.percent.toFixed(1)}%` : "—";
+  const memPct = typeof metrics?.memory?.percent === "number" ? `${metrics.memory.percent.toFixed(1)}%` : "-";
 
   return (
     <AdminShell title="System Health" subtitle="Service health, CPU/RAM metrics, and provider quotas">
@@ -102,32 +102,32 @@ export default function AdminHealthPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card title="Sources Connected">
               <div className="tabular-nums text-2xl font-bold">
-                {overview ? `${overview.sources_connected} / ${overview.sources_total}` : "—"}
+                {overview ? `${overview.sources_connected} / ${overview.sources_total}` : "-"}
               </div>
               <div className="mt-1 text-xs text-[var(--text-muted)]">
-                Events/min: {overview?.events_per_minute.toFixed(1) ?? "—"}
+                Events/min: {overview?.events_per_minute.toFixed(1) ?? "-"}
               </div>
             </Card>
             <Card title="Open Alerts (24h)">
-              <div className="tabular-nums text-2xl font-bold">{overview?.open_alerts_24h ?? "—"}</div>
+              <div className="tabular-nums text-2xl font-bold">{overview?.open_alerts_24h ?? "-"}</div>
               <div className="mt-1 text-xs text-[var(--text-muted)]">
-                Uptime 24h: {overview?.uptime_pct_24h?.toFixed(2) ?? "—"}%
+                Uptime 24h: {overview?.uptime_pct_24h?.toFixed(2) ?? "-"}%
               </div>
             </Card>
             <Card title="CPU / Memory">
               <div className="tabular-nums text-2xl font-bold">
-                {metrics ? `${metrics.cpu_percent.toFixed(1)}% / ${memPct}` : "—"}
+                {metrics ? `${metrics.cpu_percent.toFixed(1)}% / ${memPct}` : "-"}
               </div>
               {metrics && (
                 <div className="mt-1 text-xs text-[var(--text-muted)]">
-                  Loop lag: {metrics.event_loop_lag_ms?.toFixed(2) ?? "—"} ms · {formatUtcDate(metrics.sampled_at)}
+                  Loop lag: {metrics.event_loop_lag_ms?.toFixed(2) ?? "-"} ms · {formatUtcDate(metrics.sampled_at)}
                 </div>
               )}
             </Card>
             <Card title="Registered Users">
-              <div className="tabular-nums text-2xl font-bold">{overview?.registered_users ?? "—"}</div>
+              <div className="tabular-nums text-2xl font-bold">{overview?.registered_users ?? "-"}</div>
               <div className="mt-1 text-xs text-[var(--text-muted)]">
-                Active 24h: {overview?.active_users_24h ?? "—"}
+                Active 24h: {overview?.active_users_24h ?? "-"}
               </div>
             </Card>
           </div>
@@ -194,7 +194,7 @@ export default function AdminHealthPage() {
                         <td className="py-2 pr-3 font-medium">{p.name}</td>
                         <td className="py-2 pr-3">{p.calls}</td>
                         <td className="py-2 pr-3 text-[var(--danger)]">{p.errors}</td>
-                        <td className="py-2">{p.avg_latency_ms !== null ? `${p.avg_latency_ms.toFixed(1)} ms` : "—"}</td>
+                        <td className="py-2">{p.avg_latency_ms !== null ? `${p.avg_latency_ms.toFixed(1)} ms` : "-"}</td>
                       </tr>
                     ))}
                   </tbody>

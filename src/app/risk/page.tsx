@@ -144,7 +144,7 @@ export default function RiskPage() {
             </Card>
             <Card title="Avg Project Score">
               <div className="tabular-nums text-xl font-bold">
-                {stats.average_project_score !== null ? stats.average_project_score.toFixed(1) : "—"}
+                {stats.average_project_score !== null ? stats.average_project_score.toFixed(1) : "-"}
               </div>
             </Card>
           </div>

@@ -245,7 +245,7 @@ export function SimulationBanner() {
 export function DisclaimerFooter() {
   return (
     <footer className="mt-8 border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--text-muted)]">
-      QuantaChain — Cryptocurrency Research &amp; Risk Monitoring. Market data, forecasts, and risk indicators are
+      QuantaChain: Cryptocurrency Research &amp; Risk Monitoring. Market data, forecasts, and risk indicators are
       analytical outputs and not financial advice.
     </footer>
   );

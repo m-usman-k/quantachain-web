@@ -438,7 +438,7 @@ export default function TradingPage() {
                     <div className="flex items-center justify-between rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] px-2 py-1.5">
                       <span className="font-bold text-[var(--accent-text)]">{formatCurrency(depth.mid ?? lastPrice)}</span>
                       <span className="text-[10px] text-[var(--text-muted)]">
-                        {depth.spread_pct !== null && depth.spread_pct !== undefined ? `${depth.spread_pct.toFixed(4)}%` : "—"}
+                        {depth.spread_pct !== null && depth.spread_pct !== undefined ? `${depth.spread_pct.toFixed(4)}%` : "-"}
                       </span>
                     </div>
 

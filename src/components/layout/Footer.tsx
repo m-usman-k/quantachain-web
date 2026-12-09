@@ -94,7 +94,7 @@ export function Footer() {
         </div>
 
         <div className="sp-mono mt-10 flex flex-col items-start justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 text-[11px] text-[var(--text-muted)] sm:flex-row sm:items-center">
-          <span>QuantaChain © 2026 — COMSATS University Islamabad</span>
+          <span>QuantaChain © 2026 | COMSATS University Islamabad</span>
           <span>Analytical outputs and simulated paper trades are for research purposes only.</span>
         </div>
       </div>

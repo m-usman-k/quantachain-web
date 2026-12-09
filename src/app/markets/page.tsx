@@ -372,7 +372,7 @@ export default function MarketsPage() {
                         {formatCurrency(depth.mid ?? displayPrice)}
                       </span>
                       <span className="text-[11px] text-[var(--text-muted)]">
-                        Spread: {depth.spread_pct !== null && depth.spread_pct !== undefined ? `${depth.spread_pct.toFixed(4)}%` : "—"}
+                        Spread: {depth.spread_pct !== null && depth.spread_pct !== undefined ? `${depth.spread_pct.toFixed(4)}%` : "-"}
                       </span>
                     </div>
 
@@ -441,7 +441,7 @@ export default function MarketsPage() {
             <div className="sp-mono grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
               <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
                 <div className="text-[10px] uppercase text-[var(--text-muted)]">RSI (14)</div>
-                <div className="mt-1 tabular-nums text-sm font-semibold">{indicators.indicators.rsi_14?.toFixed(2) ?? "—"}</div>
+                <div className="mt-1 tabular-nums text-sm font-semibold">{indicators.indicators.rsi_14?.toFixed(2) ?? "-"}</div>
               </div>
               <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
                 <div className="text-[10px] uppercase text-[var(--text-muted)]">SMA (20)</div>
@@ -453,14 +453,14 @@ export default function MarketsPage() {
               </div>
               <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
                 <div className="text-[10px] uppercase text-[var(--text-muted)]">MACD Line</div>
-                <div className="mt-1 tabular-nums text-sm font-semibold">{indicators.indicators.macd_line?.toFixed(4) ?? "—"}</div>
+                <div className="mt-1 tabular-nums text-sm font-semibold">{indicators.indicators.macd_line?.toFixed(4) ?? "-"}</div>
               </div>
               <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
                 <div className="text-[10px] uppercase text-[var(--text-muted)]">24h Volatility</div>
                 <div className="mt-1 tabular-nums text-sm font-semibold">
                   {indicators.indicators.volatility_24h_pct !== null && indicators.indicators.volatility_24h_pct !== undefined
                     ? `${indicators.indicators.volatility_24h_pct.toFixed(2)}%`
-                    : "—"}
+                    : "-"}
                 </div>
               </div>
             </div>

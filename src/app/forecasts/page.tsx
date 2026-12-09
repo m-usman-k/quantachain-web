@@ -148,7 +148,7 @@ export default function ForecastsPage() {
                       <Badge tone="info">{vol.regime}</Badge>
                     </div>
                     <p className="mt-2 text-xs text-[var(--text-muted)]">
-                      EWMA: {vol.ewma_pct?.toFixed(2) ?? "—"}% · GARCH: {vol.garch_pct?.toFixed(2) ?? "—"}%
+                      EWMA: {vol.ewma_pct?.toFixed(2) ?? "-"}% · GARCH: {vol.garch_pct?.toFixed(2) ?? "-"}%
                     </p>
                   </div>
                 )}
@@ -158,10 +158,10 @@ export default function ForecastsPage() {
                 <div className="tabular-nums text-2xl font-bold">
                   {vol?.realized_24h_pct !== null && vol?.realized_24h_pct !== undefined
                     ? `${vol.realized_24h_pct.toFixed(2)}%`
-                    : "—"}
+                    : "-"}
                 </div>
                 <p className="mt-2 text-xs text-[var(--text-muted)]">
-                  7d realised: {vol?.realized_7d_pct?.toFixed(2) ?? "—"}% · Observations: {vol?.observations ?? 0}
+                  7d realised: {vol?.realized_7d_pct?.toFixed(2) ?? "-"}% · Observations: {vol?.observations ?? 0}
                 </p>
               </Card>
 

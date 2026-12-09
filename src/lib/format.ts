@@ -1,7 +1,7 @@
 import { config } from "./config";
 
 export function formatCurrency(value: number | null | undefined, currency = "USD", decimals = 2): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
@@ -11,7 +11,7 @@ export function formatCurrency(value: number | null | undefined, currency = "USD
 }
 
 export function formatNumber(value: number | null | undefined, decimals = 2): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
@@ -19,7 +19,7 @@ export function formatNumber(value: number | null | undefined, decimals = 2): st
 }
 
 export function formatCompact(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
   return new Intl.NumberFormat("en-US", {
     notation: "compact",
     maximumFractionDigits: 2,
@@ -27,26 +27,26 @@ export function formatCompact(value: number | null | undefined): string {
 }
 
 export function formatUsdCompact(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
   return `$${formatCompact(value)}`;
 }
 
 export function cleanSourceName(name: string | null | undefined): string {
   if (!name) return "News";
-  const short = name.split(/[:|–—-]/)[0]?.trim() || name.trim();
+  const short = name.split(/[:|\u2013\u2014-]/)[0]?.trim() || name.trim();
   return short.length > 24 ? `${short.slice(0, 22).trim()}…` : short;
 }
 
 export function formatPercent(value: number | null | undefined, decimals = 2): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
   const sign = value > 0 ? "+" : "";
   return `${sign}${value.toFixed(decimals)}%`;
 }
 
 export function formatUtcDate(iso: string | Date | null | undefined, timeZone = "UTC"): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const date = typeof iso === "string" ? new Date(iso) : iso;
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   try {
     return (
       new Intl.DateTimeFormat("en-GB", {
@@ -93,7 +93,7 @@ export function isValidEthTxHash(value: string): boolean {
 }
 
 export function shortenHash(value: string | null | undefined, head = 6, tail = 4): string {
-  if (!value) return "—";
+  if (!value) return "-";
   if (value.length <= head + tail + 3) return value;
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }

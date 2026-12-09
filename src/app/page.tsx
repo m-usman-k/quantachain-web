@@ -11,6 +11,7 @@ import {
   CANONICAL_SYMBOL_RANK,
   DEFAULT_BINANCE_SYMBOLS,
   baseSymbolFromPair,
+  fetchBinanceKlines,
   fetchBinanceTickers24h,
   useBinanceTickers,
   type BinanceLiveTicker,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/format";
 
 const HOME_TABS = ["hot", "gainers", "losers", "volume"] as const;
+const HERO_PAIRS = ["BTC", "ETH", "SOL"] as const;
 
 function makeFallbackRows(): AssetRow[] {
   return DEFAULT_BINANCE_SYMBOLS.map((symbol, idx) => ({
@@ -53,9 +55,31 @@ function sortByPopularity(rows: AssetRow[]): AssetRow[] {
   });
 }
 
+function buildSparkGeometry(values: number[], width = 360, height = 116) {
+  if (values.length < 2) {
+    return { line: "", area: "", lastX: width, lastY: height / 2 };
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const padY = 10;
+  const usableH = height - padY * 2;
+  const pts = values.map((v, idx) => {
+    const x = (idx / (values.length - 1)) * width;
+    const y = padY + (1 - (v - min) / span) * usableH;
+    return { x, y };
+  });
+  const line = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const last = pts[pts.length - 1];
+  const area = `${line} L${width},${height} L0,${height} Z`;
+  return { line, area, lastX: last.x, lastY: last.y };
+}
+
 export default function HomePage() {
   const [overview, setOverview] = useState<MarketOverview | null>(null);
   const [tab, setTab] = useState<(typeof HOME_TABS)[number]>("hot");
+  const [heroPair, setHeroPair] = useState<(typeof HERO_PAIRS)[number]>("BTC");
+  const [heroCloses, setHeroCloses] = useState<number[]>([]);
   const [baseAssets, setBaseAssets] = useState<AssetRow[]>([]);
   const [restTickers, setRestTickers] = useState<Record<string, BinanceLiveTicker>>({});
   const [news, setNews] = useState<NewsOut[]>([]);
@@ -95,6 +119,18 @@ export default function HomePage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    void fetchBinanceKlines(heroPair, "15m", 32)
+      .then((klines) => {
+        if (active) setHeroCloses(klines.map((k) => k.c));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [heroPair]);
+
   const trackedSymbols = useMemo(() => {
     const syms = baseAssets.map((a) => baseSymbolFromPair(a.symbol));
     return syms.length > 0 ? syms : [...DEFAULT_BINANCE_SYMBOLS];
@@ -122,8 +158,6 @@ export default function HomePage() {
     return sortByPopularity(mapped);
   }, [baseAssets, restTickers, wsTickers]);
 
-  const popularAssets = useMemo(() => mergedAssets.slice(0, 5), [mergedAssets]);
-
   const tableAssets = useMemo(() => {
     const copy = [...mergedAssets];
     if (tab === "gainers") {
@@ -136,11 +170,36 @@ export default function HomePage() {
     return copy.slice(0, 12);
   }, [mergedAssets, tab]);
 
+  const heroAsset = mergedAssets.find((a) => a.symbol === heroPair);
+  const heroLiveTicker = wsTickers[heroPair] ?? restTickers[heroPair];
+  const heroPrice = heroLiveTicker?.price ?? heroAsset?.price;
+  const heroChange = heroLiveTicker?.change24hPct ?? heroAsset?.change_24h_pct ?? 0;
+  const heroHigh = heroLiveTicker?.high24h ?? heroAsset?.high_24h;
+  const heroLow = heroLiveTicker?.low24h ?? heroAsset?.low_24h;
+  const heroVol = heroLiveTicker?.volume24h ?? heroAsset?.volume_24h;
+
+  const sparkValues = useMemo(() => {
+    if (heroCloses.length === 0) return [];
+    if (typeof heroPrice === "number" && heroPrice > 0) {
+      return [...heroCloses.slice(0, -1), heroPrice];
+    }
+    return heroCloses;
+  }, [heroCloses, heroPrice]);
+
+  const spark = useMemo(() => buildSparkGeometry(sparkValues), [sparkValues]);
+  const rangePct =
+    typeof heroPrice === "number" &&
+    typeof heroLow === "number" &&
+    typeof heroHigh === "number" &&
+    heroHigh > heroLow
+      ? Math.min(100, Math.max(0, ((heroPrice - heroLow) / (heroHigh - heroLow)) * 100))
+      : 50;
+
   return (
     <AppShell title="QuantaChain">
       <div className="space-y-16">
-        {/* Simpleprog-style Split Hero */}
-        <section className="grid items-start gap-10 pt-4 lg:grid-cols-12 lg:gap-12 lg:pt-8">
+        {/* Simpleprog-style Split Hero (No Tables) */}
+        <section className="grid items-center gap-10 pt-4 lg:grid-cols-12 lg:gap-12 lg:pt-8">
           <div className="space-y-6 lg:col-span-7">
             <div className="sp-kicker flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
@@ -183,102 +242,110 @@ export default function HomePage() {
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">BTC Dominance</div>
                   <div className="mt-1.5 text-lg font-semibold text-[var(--accent-text)]">
-                    {overview.pulse.btc_dominance_pct?.toFixed(1) ?? "—"}%
+                    {overview.pulse.btc_dominance_pct?.toFixed(1) ?? "-"}%
                   </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Right Column: Tactile Simpleprog Cards */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="sp-card p-5">
-              <div className="mb-3 flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="sp-kicker">Popular Markets</span>
-                  {binanceWsStatus === "live" && (
-                    <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" title="Binance Live" />
-                  )}
-                </div>
-                <Link href="/markets" className="sp-mono text-[11px] text-[var(--accent-text)] hover:underline">
-                  View All &rsaquo;
-                </Link>
-              </div>
-
-              {loading ? (
-                <DataState state="loading" title="Loading markets…" />
-              ) : error ? (
-                <DataState
-                  state={error.isOffline ? "disconnected" : "failed"}
-                  message={error.message}
-                  onRetry={() => void load()}
-                />
-              ) : popularAssets.length === 0 ? (
-                <DataState state="empty" title="No market data" />
-              ) : (
-                <div className="divide-y divide-[var(--border-subtle)]">
-                  {popularAssets.map((a) => (
-                    <Link
-                      key={a.symbol}
-                      href={`/markets?symbol=${encodeURIComponent(a.symbol)}`}
-                      className="flex items-center justify-between py-2.5 text-xs transition-colors hover:bg-[var(--accent-soft)]/50"
+          {/* Right Column: Live Market Pulse Visual Card */}
+          <div className="lg:col-span-5">
+            <div className="sp-card p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex gap-1 rounded-[12px] bg-[var(--bg-rail)] p-1">
+                  {HERO_PAIRS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setHeroPair(p)}
+                      className={`sp-mono rounded-[9px] px-3 py-1 text-xs font-semibold transition-colors ${
+                        heroPair === p
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`sp-mono flex h-7 w-9 items-center justify-center rounded-[10px] bg-[var(--bg-rail)] font-semibold text-[var(--accent-text)] ${
-                            a.symbol.length >= 4 ? "text-[9px]" : "text-[10px]"
-                          }`}
-                        >
-                          {a.symbol.slice(0, 4)}
-                        </span>
-                        <div>
-                          <span className="font-semibold text-[var(--text-primary)]">{a.symbol}</span>
-                          <span className="ml-1.5 text-[var(--text-muted)]">{a.name}</span>
-                        </div>
-                      </div>
-                      <div className="sp-mono flex items-center gap-4 tabular-nums">
-                        <span className="font-medium text-[var(--text-primary)]">{formatCurrency(a.price)}</span>
-                        <span
-                          className={`w-16 text-right font-medium ${
-                            (a.change_24h_pct ?? 0) >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"
-                          }`}
-                        >
-                          {formatPercent(a.change_24h_pct)}
-                        </span>
-                      </div>
-                    </Link>
+                      {p}
+                    </button>
                   ))}
                 </div>
-              )}
-            </div>
+                <span className="sp-pill inline-flex items-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--bg-rail)] px-2.5 py-1 text-[10px] text-[var(--text-secondary)]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      binanceWsStatus === "live" ? "bg-[var(--accent-primary)] animate-pulse" : "bg-[var(--text-muted)]"
+                    }`}
+                  />
+                  {binanceWsStatus === "live" ? "Binance WS" : "Connecting"}
+                </span>
+              </div>
 
-            <div className="sp-card p-5">
-              <div className="mb-3 flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-                <span className="sp-kicker">Market News</span>
-                <Link href="/sentiment" className="sp-mono text-[11px] text-[var(--accent-text)] hover:underline">
-                  More &rsaquo;
+              <div className="mt-5 flex items-baseline justify-between gap-3">
+                <div>
+                  <div className="sp-kicker">{BINANCE_NAMES[heroPair] ?? heroPair} Spot</div>
+                  <div className="font-display sp-mono mt-1 text-3xl font-bold tabular-nums text-[var(--text-primary)]">
+                    {formatCurrency(heroPrice)}
+                  </div>
+                </div>
+                <span
+                  className={`sp-pill px-3 py-1 text-xs font-semibold tabular-nums ${
+                    heroChange >= 0
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                      : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                  }`}
+                >
+                  {formatPercent(heroChange)}
+                </span>
+              </div>
+
+              <div className="mt-5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
+                {spark.line ? (
+                  <svg viewBox="0 0 360 116" className="h-28 w-full overflow-visible" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="heroSparkFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.28" />
+                        <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <path d={spark.area} fill="url(#heroSparkFill)" />
+                    <path
+                      d={spark.line}
+                      fill="none"
+                      stroke="var(--accent-primary)"
+                      strokeWidth="2.2"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                    <circle cx={spark.lastX} cy={spark.lastY} r="4" fill="var(--accent-text)" />
+                  </svg>
+                ) : (
+                  <div className="sp-mono flex h-28 items-center justify-center text-xs text-[var(--text-muted)]">
+                    Loading live 15m curve…
+                  </div>
+                )}
+              </div>
+
+              <div className="sp-mono mt-4 space-y-1.5 text-[11px] tabular-nums">
+                <div className="flex justify-between text-[var(--text-muted)]">
+                  <span>24h Low: {formatCurrency(heroLow)}</span>
+                  <span>24h High: {formatCurrency(heroHigh)}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-rail)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                    style={{ width: `${rangePct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="sp-mono mt-5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4 text-xs">
+                <span className="text-[var(--text-muted)]">24h Vol: {formatUsdCompact(heroVol)}</span>
+                <Link
+                  href={`/markets?symbol=${encodeURIComponent(heroPair)}`}
+                  className="font-medium text-[var(--accent-text)] hover:underline"
+                >
+                  Open Chart &rarr;
                 </Link>
               </div>
-              {news.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)]">No recent headlines ingested.</p>
-              ) : (
-                <div className="space-y-3">
-                  {news.map((item) => (
-                    <a
-                      key={item.id}
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
-                    >
-                      <div className="line-clamp-1 font-medium text-[var(--text-primary)]">{item.title}</div>
-                      <div className="sp-mono mt-0.5 text-[10px] text-[var(--text-muted)]">
-                        {cleanSourceName(item.source_name)} · {formatUtcDate(item.published_at)}
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </section>
@@ -316,48 +383,62 @@ export default function HomePage() {
           </div>
 
           <div className="sp-card overflow-x-auto p-2">
-            <table className="w-full text-left text-xs">
-              <thead className="sp-mono border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Price</th>
-                  <th className="px-4 py-3">24h Change</th>
-                  <th className="px-4 py-3">24h Volume</th>
-                  <th className="px-4 py-3">Market Cap</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
-                {tableAssets.map((a) => (
-                  <tr key={a.symbol} className="transition-colors hover:bg-[var(--accent-soft)]/30">
-                    <td className="px-4 py-3.5">
-                      <Link href={`/markets?symbol=${encodeURIComponent(a.symbol)}`} className="hover:text-[var(--accent-text)]">
-                        <span className="font-semibold text-[var(--text-primary)]">{a.symbol}</span>
-                        <span className="ml-2 text-[var(--text-muted)]">{a.name}</span>
-                      </Link>
-                    </td>
-                    <td className="sp-mono px-4 py-3.5 font-medium">{formatCurrency(a.price)}</td>
-                    <td
-                      className={`sp-mono px-4 py-3.5 font-medium ${
-                        (a.change_24h_pct ?? 0) >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"
-                      }`}
-                    >
-                      {formatPercent(a.change_24h_pct)}
-                    </td>
-                    <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatUsdCompact(a.volume_24h)}</td>
-                    <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatUsdCompact(a.market_cap)}</td>
-                    <td className="px-4 py-3.5 text-right">
-                      <Link
-                        href={`/trading?symbol=${encodeURIComponent(a.symbol)}`}
-                        className="sp-pill bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-text)] hover:opacity-85"
-                      >
-                        Trade
-                      </Link>
-                    </td>
+            {loading ? (
+              <div className="p-4">
+                <DataState state="loading" title="Loading markets…" />
+              </div>
+            ) : error ? (
+              <div className="p-4">
+                <DataState
+                  state={error.isOffline ? "disconnected" : "failed"}
+                  message={error.message}
+                  onRetry={() => void load()}
+                />
+              </div>
+            ) : (
+              <table className="w-full text-left text-xs">
+                <thead className="sp-mono border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Price</th>
+                    <th className="px-4 py-3">24h Change</th>
+                    <th className="px-4 py-3">24h Volume</th>
+                    <th className="px-4 py-3">Market Cap</th>
+                    <th className="px-4 py-3 text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
+                  {tableAssets.map((a) => (
+                    <tr key={a.symbol} className="transition-colors hover:bg-[var(--accent-soft)]/30">
+                      <td className="px-4 py-3.5">
+                        <Link href={`/markets?symbol=${encodeURIComponent(a.symbol)}`} className="hover:text-[var(--accent-text)]">
+                          <span className="font-semibold text-[var(--text-primary)]">{a.symbol}</span>
+                          <span className="ml-2 text-[var(--text-muted)]">{a.name}</span>
+                        </Link>
+                      </td>
+                      <td className="sp-mono px-4 py-3.5 font-medium">{formatCurrency(a.price)}</td>
+                      <td
+                        className={`sp-mono px-4 py-3.5 font-medium ${
+                          (a.change_24h_pct ?? 0) >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"
+                        }`}
+                      >
+                        {formatPercent(a.change_24h_pct)}
+                      </td>
+                      <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatUsdCompact(a.volume_24h)}</td>
+                      <td className="sp-mono px-4 py-3.5 text-[var(--text-secondary)]">{formatUsdCompact(a.market_cap)}</td>
+                      <td className="px-4 py-3.5 text-right">
+                        <Link
+                          href={`/trading?symbol=${encodeURIComponent(a.symbol)}`}
+                          className="sp-pill bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-text)] hover:opacity-85"
+                        >
+                          Trade
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </section>
 
@@ -426,6 +507,42 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* Latest Market News Grid */}
+        {news.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="sp-kicker">Aggregated Headlines</div>
+                <h2 className="font-display mt-1 text-2xl font-bold text-[var(--text-primary)]">Latest Market News</h2>
+              </div>
+              <Link href="/sentiment" className="sp-mono text-xs font-medium text-[var(--accent-text)] hover:underline">
+                All News &amp; Sentiment &rsaquo;
+              </Link>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {news.map((item) => (
+                <a
+                  key={item.id}
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="sp-card sp-card-hover block p-5"
+                >
+                  <div className="sp-mono text-[10px] uppercase tracking-wider text-[var(--accent-text)]">
+                    {cleanSourceName(item.source_name)}
+                  </div>
+                  <div className="mt-1.5 line-clamp-2 text-sm font-semibold text-[var(--text-primary)]">
+                    {item.title}
+                  </div>
+                  <div className="sp-mono mt-2 text-[11px] text-[var(--text-muted)]">
+                    {formatUtcDate(item.published_at)}
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </AppShell>
   );

@@ -134,8 +134,8 @@ export default function AdminSourcesPage() {
                   {jobs.map((j) => (
                     <tr key={j.name}>
                       <td className="py-2 pr-3 font-medium">{j.name}</td>
-                      <td className="py-2 pr-3">{j.module || "—"}</td>
-                      <td className="py-2 pr-3 tabular-nums">{j.interval_seconds ?? "—"}s</td>
+                      <td className="py-2 pr-3">{j.module || "-"}</td>
+                      <td className="py-2 pr-3 tabular-nums">{j.interval_seconds ?? "-"}s</td>
                       <td className="py-2 pr-3">
                         <Badge tone={j.paused ? "warning" : "success"}>{j.paused ? "Paused" : "Active"}</Badge>
                       </td>

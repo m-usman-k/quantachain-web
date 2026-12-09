@@ -472,7 +472,7 @@ export default function SettingsPage() {
                     <div>
                       <div className="font-medium">{s.user_agent || "Browser session"}</div>
                       <div className="text-[var(--text-muted)]">
-                        {s.ip || "—"} · Expires {formatUtcDate(s.expires_at)}
+                        {s.ip || "-"} · Expires {formatUtcDate(s.expires_at)}
                       </div>
                     </div>
                     <button

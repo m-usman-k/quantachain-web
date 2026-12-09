@@ -312,7 +312,7 @@ export default function OnChainPage() {
           <div className="lg:col-span-2">
             <Card
               title="Recent Large & Whale Transfers"
-              subtitle="Threshold-based filter — does not imply ownership or intent"
+              subtitle="Threshold-based filter; does not imply ownership or intent"
               action={
                 <div className="flex items-center gap-2 text-xs">
                   <button

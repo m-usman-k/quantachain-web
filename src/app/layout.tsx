@@ -33,7 +33,7 @@ const fontLogo = Prosto_One({
 });
 
 export const metadata: Metadata = {
-  title: "QuantaChain — Cryptocurrency Research & Risk Monitoring",
+  title: "QuantaChain | Cryptocurrency Research & Risk Monitoring",
   description:
     "Unified cryptocurrency research, on-chain intelligence, local sentiment analysis, 24h volatility forecasting, risk monitoring, and paper trading.",
 };

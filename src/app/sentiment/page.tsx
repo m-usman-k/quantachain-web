@@ -102,7 +102,7 @@ export default function SentimentPage() {
             ))}
           </div>
           <span className="text-xs text-[var(--text-muted)]">
-            Observed time-series association — not proven causal price effect
+            Observed time-series association; not proven causal price effect
           </span>
         </div>
 
@@ -143,19 +143,19 @@ export default function SentimentPage() {
                     <div>
                       <span className="text-[var(--text-muted)]">Top Bullish: </span>
                       <strong className="text-[var(--accent-text)]">
-                        {overview.top_bullish.length > 0 ? overview.top_bullish.join(", ") : "—"}
+                        {overview.top_bullish.length > 0 ? overview.top_bullish.join(", ") : "-"}
                       </strong>
                     </div>
                     <div>
                       <span className="text-[var(--text-muted)]">Top Bearish: </span>
                       <strong className="text-[var(--danger)]">
-                        {overview.top_bearish.length > 0 ? overview.top_bearish.join(", ") : "—"}
+                        {overview.top_bearish.length > 0 ? overview.top_bearish.join(", ") : "-"}
                       </strong>
                     </div>
                     <div>
                       <span className="text-[var(--text-muted)]">Fear &amp; Greed: </span>
                       <strong>
-                        {overview.fear_greed_index ?? "—"} ({overview.fear_greed_label ?? "—"})
+                        {overview.fear_greed_index ?? "-"} ({overview.fear_greed_label ?? "-"})
                       </strong>
                     </div>
                   </div>
