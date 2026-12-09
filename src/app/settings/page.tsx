@@ -113,6 +113,8 @@ export default function SettingsPage() {
   const { user, loading: authLoading, refreshUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
+  const [alertFilter, setAlertFilter] = useState<"all" | "unread">("all");
+  const [visibleAlertsCount, setVisibleAlertsCount] = useState(6);
   const [alerts, setAlerts] = useState<NotificationOut[]>([]);
   const [sessions, setSessions] = useState<SessionPublic[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyPublic[]>([]);
@@ -346,6 +348,14 @@ export default function SettingsPage() {
   }, [timezone]);
 
   const unreadAlertsCount = alerts.filter((a) => !a.read_at).length;
+  const filteredAlerts = useMemo(
+    () => (alertFilter === "unread" ? alerts.filter((a) => !a.read_at) : alerts),
+    [alerts, alertFilter]
+  );
+  const displayedAlerts = useMemo(
+    () => filteredAlerts.slice(0, visibleAlertsCount),
+    [filteredAlerts, visibleAlertsCount]
+  );
 
   const initials = (user?.full_name || user?.email || "QC")
     .split(/[\s@._-]+/)
@@ -874,7 +884,7 @@ export default function SettingsPage() {
                       ) : sessions.length === 0 ? (
                         <DataState state="empty" title="No active sessions" />
                       ) : (
-                        <div className="divide-y divide-[var(--border-subtle)] text-xs">
+                        <div className="max-h-[320px] divide-y divide-[var(--border-subtle)] overflow-y-auto pr-1 text-xs">
                           {sessions.map((s) => (
                             <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                               <div>
@@ -907,50 +917,111 @@ export default function SettingsPage() {
                         title="In-App Alerts & Notifications"
                         subtitle="Retained even if external push delivery fails"
                         action={
-                          alerts.some((a) => !a.read_at) ? (
-                            <button
-                              type="button"
-                              onClick={() => void notificationsApi.readAll().then(() => load())}
-                              className="sp-btn-secondary h-8 px-3 text-[11px]"
-                            >
-                              Mark all read
-                            </button>
-                          ) : null
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex gap-1 rounded-[10px] bg-[var(--bg-rail)] p-1 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAlertFilter("all");
+                                  setVisibleAlertsCount(6);
+                                }}
+                                className={`rounded-[7px] px-2.5 py-1 font-medium ${
+                                  alertFilter === "all"
+                                    ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                }`}
+                              >
+                                All ({alerts.length})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAlertFilter("unread");
+                                  setVisibleAlertsCount(6);
+                                }}
+                                className={`rounded-[7px] px-2.5 py-1 font-medium ${
+                                  alertFilter === "unread"
+                                    ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                }`}
+                              >
+                                Unread ({unreadAlertsCount})
+                              </button>
+                            </div>
+                            {unreadAlertsCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => void notificationsApi.readAll().then(() => load())}
+                                className="sp-btn-secondary h-8 px-3 text-[11px]"
+                              >
+                                Mark all read
+                              </button>
+                            )}
+                          </div>
                         }
                       >
                         {loading ? (
                           <DataState state="loading" title="Loading notifications..." />
-                        ) : alerts.length === 0 ? (
-                          <DataState state="empty" title="No notifications" />
+                        ) : filteredAlerts.length === 0 ? (
+                          <DataState
+                            state="empty"
+                            title={alertFilter === "unread" ? "No unread notifications" : "No notifications"}
+                          />
                         ) : (
-                          <div className="divide-y divide-[var(--border-subtle)] text-xs">
-                            {alerts.map((n) => {
-                              const isRead = Boolean(n.read_at);
-                              return (
-                                <div key={n.id} className="flex items-start justify-between gap-3 py-3">
-                                  <div>
-                                    <div className="font-semibold text-[var(--text-primary)]">{n.title}</div>
-                                    <div className="mt-0.5 text-[var(--text-secondary)]">{n.body}</div>
-                                    <div className="sp-mono mt-1 text-[11px] text-[var(--text-muted)]">
-                                      {formatUtcDate(n.created_at)}
+                          <>
+                            <div className="max-h-[360px] divide-y divide-[var(--border-subtle)] overflow-y-auto pr-1 text-xs">
+                              {displayedAlerts.map((n) => {
+                                const isRead = Boolean(n.read_at);
+                                return (
+                                  <div key={n.id} className="flex items-start justify-between gap-3 py-3">
+                                    <div>
+                                      <div className="font-semibold text-[var(--text-primary)]">{n.title}</div>
+                                      <div className="mt-0.5 text-[var(--text-secondary)]">{n.body}</div>
+                                      <div className="sp-mono mt-1 text-[11px] text-[var(--text-muted)]">
+                                        {formatUtcDate(n.created_at)}
+                                      </div>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2">
+                                      <Badge tone={isRead ? "neutral" : "info"}>{isRead ? "Read" : "Unread"}</Badge>
+                                      {!isRead && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void notificationsApi.markRead(n.id).then(() => load())}
+                                          className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+                                        >
+                                          Mark read
+                                        </button>
+                                      )}
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-2">
-                                    <Badge tone={isRead ? "neutral" : "info"}>{isRead ? "Read" : "Unread"}</Badge>
-                                    {!isRead && (
-                                      <button
-                                        type="button"
-                                        onClick={() => void notificationsApi.markRead(n.id).then(() => load())}
-                                        className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
-                                      >
-                                        Mark read
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
+                                );
+                              })}
+                            </div>
+                            {filteredAlerts.length > 6 && (
+                              <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs">
+                                <span className="sp-mono text-[11px] text-[var(--text-muted)]">
+                                  Showing {displayedAlerts.length} of {filteredAlerts.length}
+                                </span>
+                                {visibleAlertsCount < filteredAlerts.length ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setVisibleAlertsCount((c) => c + 6)}
+                                    className="sp-btn-secondary h-8 px-3 text-[11px]"
+                                  >
+                                    Show more ({filteredAlerts.length - visibleAlertsCount} remaining)
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setVisibleAlertsCount(6)}
+                                    className="sp-btn-secondary h-8 px-3 text-[11px]"
+                                  >
+                                    Show less
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </>
                         )}
                       </Card>
                     </section>
@@ -961,7 +1032,7 @@ export default function SettingsPage() {
                       ) : myAudit.length === 0 ? (
                         <DataState state="empty" title="No personal audit events recorded" />
                       ) : (
-                        <div className="overflow-x-auto">
+                        <div className="max-h-[340px] overflow-auto">
                           <table className="w-full text-left text-xs">
                             <thead className="sp-mono border-b border-[var(--border-subtle)] text-[10px] uppercase text-[var(--text-muted)]">
                               <tr>
