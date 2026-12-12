@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Check, Copy, KeyRound, Loader2, Wallet, X } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, ShieldAlert, Wallet, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { useAuth } from "@/lib/auth-context";
 import { Badge, Card, ConfirmDialog, DataState } from "@/components/ui/Primitives";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { marketApi, type CandleOut, type MarketDepthOut } from "@/modules/market/api";
@@ -43,6 +45,9 @@ const USDT_NETWORKS = ["TRC20", "BEP20", "ERC20", "SOL", "ARBITRUM"] as const;
 const SUPPORTED_EXCHANGES = ["binance", "okx", "bybit", "kraken", "coinbase", "kucoin", "bitget", "gate"] as const;
 
 export default function TradingPage() {
+  const { user } = useAuth();
+  const kycStatus = user?.kyc_status ?? "not_submitted";
+  const kycApproved = kycStatus === "approved";
   const [capabilities, setCapabilities] = useState<TradingCapabilities | null>(null);
   const [exchangeKeys, setExchangeKeys] = useState<ExchangeKeyOut[]>([]);
   const [selectedKeyId, setSelectedKeyId] = useState<string | null>(null);
@@ -373,6 +378,25 @@ export default function TradingPage() {
   return (
     <AppShell title="Live Spot Trading">
       <div className="space-y-4">
+        {!kycApproved && (
+          <div className="sp-card flex flex-wrap items-center justify-between gap-3 border-[var(--warning)]/40 bg-[var(--warning)]/10 px-5 py-3 text-xs">
+            <div className="flex items-center gap-2.5 text-[var(--text-primary)]">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+              <span>
+                <strong>KYC Verification Required for Live Trading:</strong>{" "}
+                {kycStatus === "pending"
+                  ? "Your identity submission is pending admin review. Live orders, exchange keys, and USDT deposits remain locked until approved."
+                  : kycStatus === "rejected"
+                  ? "Your previous KYC submission was rejected. Please resubmit updated documents to unlock live trading."
+                  : "Submit your identity verification documents for admin review before placing live orders, connecting exchange keys, or depositing USDT."}
+              </span>
+            </div>
+            <Link href="/settings?tab=kyc" className="sp-btn-primary inline-flex h-9 items-center px-3.5 text-xs">
+              {kycStatus === "pending" ? "View KYC Status" : "Complete KYC"}
+            </Link>
+          </div>
+        )}
+
         {/* Live Exchange Connection & USDT Deposit Bar */}
         <div
           role="note"
@@ -395,22 +419,27 @@ export default function TradingPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              disabled={!kycApproved}
               onClick={() => {
+                if (!kycApproved) return;
                 if (!activeKey) {
                   setConnectOpen(true);
                 } else {
                   setDepositOpen(true);
                 }
               }}
-              className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+              className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs disabled:opacity-50"
             >
               <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
               Deposit USDT
             </button>
             <button
               type="button"
-              onClick={() => setConnectOpen(true)}
-              className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+              disabled={!kycApproved}
+              onClick={() => {
+                if (kycApproved) setConnectOpen(true);
+              }}
+              className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs disabled:opacity-50"
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
               {activeKey ? "Manage Exchange" : "Connect Exchange"}

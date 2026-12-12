@@ -12,10 +12,12 @@ import {
   Loader2,
   LogOut,
   Shield,
+  ShieldCheck,
   User,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { KycSettingsPanel } from "@/components/settings/KycSettingsPanel";
 import { Badge, Card, ConfirmDialog, DataState } from "@/components/ui/Primitives";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
@@ -24,7 +26,7 @@ import { notificationsApi, type NotificationOut } from "@/modules/notifications/
 import { ApiError } from "@/lib/api-client";
 import { formatUtcDate } from "@/lib/format";
 
-type SettingsTab = "profile" | "security" | "access" | "activity";
+type SettingsTab = "profile" | "kyc" | "security" | "access" | "activity";
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -113,6 +115,14 @@ export default function SettingsPage() {
   const { user, loading: authLoading, refreshUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (tab === "kyc" || tab === "security" || tab === "access" || tab === "activity" || tab === "profile") {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
   const [alertFilter, setAlertFilter] = useState<"all" | "unread">("all");
   const [visibleAlertsCount, setVisibleAlertsCount] = useState(6);
   const [alerts, setAlerts] = useState<NotificationOut[]>([]);
@@ -454,6 +464,7 @@ export default function SettingsPage() {
                   {(
                     [
                       { id: "profile", label: "Profile & Preferences", Icon: User },
+                      { id: "kyc", label: "Identity / KYC", Icon: ShieldCheck },
                       { id: "security", label: "Security & MFA", Icon: Shield },
                       { id: "access", label: "API Keys & Sessions", Icon: KeyRound },
                       {
@@ -484,6 +495,7 @@ export default function SettingsPage() {
               </aside>
 
               <div className="space-y-6 lg:col-span-9">
+                {activeTab === "kyc" && <KycSettingsPanel onUpdated={refreshUser} />}
                 {activeTab === "profile" && (
                   <Card title="Profile & Workspace Preferences" subtitle="Identity, theme, timezone, watchlist, and alerts">
                     <form onSubmit={savePreferences} className="space-y-5 text-xs">

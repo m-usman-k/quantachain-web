@@ -80,6 +80,8 @@ export interface UserAdminOut {
   role: "user" | "admin";
   is_active: boolean;
   is_verified: boolean;
+  kyc_status?: "not_submitted" | "pending" | "approved" | "rejected";
+  kyc_verified_at?: string | null;
   mfa_enabled: boolean;
   oauth_providers: string[];
   api_keys: number;
@@ -128,6 +130,73 @@ export interface LogRecordOut {
   job?: string | null;
 }
 
+export interface KycSubmissionAdminOut {
+  id: string;
+  user_id: string;
+  user_email: string;
+  status: "not_submitted" | "pending" | "approved" | "rejected";
+  legal_full_name: string;
+  date_of_birth: string;
+  nationality: string;
+  country_of_residence: string;
+  address_line: string;
+  city: string;
+  postal_code: string;
+  id_type: string;
+  id_number: string;
+  id_front_data?: string | null;
+  id_back_data?: string | null;
+  selfie_data?: string | null;
+  source_of_funds: string;
+  submitted_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  reviewer_email: string | null;
+  review_notes: string | null;
+  rejection_reason: string | null;
+}
+
+export interface DatasetCollectionInfo {
+  name: string;
+  count: number;
+  is_timeseries: boolean;
+  sample_fields: string[];
+}
+
+export interface DatasetPageOut {
+  collection: string;
+  items: Record<string, unknown>[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+  fields: string[];
+}
+
+export interface LiveFeedItem {
+  id: string;
+  platform: string;
+  source_name: string;
+  title: string;
+  summary: string | null;
+  url: string | null;
+  author: string | null;
+  symbols: string[];
+  sentiment_label: string | null;
+  sentiment_score: number | null;
+  published_at: string;
+  community: string | null;
+  score: number | null;
+  comments: number | null;
+}
+
+export interface LiveFeedResponse {
+  items: LiveFeedItem[];
+  platform_counts_24h: Record<string, number>;
+  sources: Record<string, unknown>[];
+  generated_at: string;
+}
+
 export const adminApi = {
   overview: () => apiClient.get<AdminOverviewOut>("/admin/overview"),
   health: () => apiClient.get<Record<string, unknown>>("/admin/health"),
@@ -164,4 +233,52 @@ export const adminApi = {
   exportAudit: (format: "csv" | "json") => apiClient.get<string>(`/admin/audit-logs/export?format=${format}`),
   recentLogs: (limit = 50) => apiClient.get<LogRecordOut[]>(`/admin/logs/recent?limit=${limit}`),
   testAlert: () => apiClient.post<AlertTestOut>("/admin/alerts/test"),
+  listKyc: (params: { status?: string; q?: string; limit?: number; offset?: number } = {}) => {
+    const sp = new URLSearchParams();
+    if (params.status && params.status !== "all") sp.set("status", params.status);
+    if (params.q) sp.set("q", params.q);
+    sp.set("limit", String(params.limit ?? 25));
+    sp.set("offset", String(params.offset ?? 0));
+    return apiClient.get<Page<KycSubmissionAdminOut>>(`/admin/kyc?${sp.toString()}`);
+  },
+  getKyc: (id: string) => apiClient.get<KycSubmissionAdminOut>(`/admin/kyc/${encodeURIComponent(id)}`),
+  reviewKyc: (
+    id: string,
+    payload: { decision: "approved" | "rejected"; review_notes?: string; rejection_reason?: string }
+  ) => apiClient.post<KycSubmissionAdminOut>(`/admin/kyc/${encodeURIComponent(id)}/review`, payload),
+  datasetCollections: () => apiClient.get<DatasetCollectionInfo[]>("/admin/dataset/collections"),
+  datasetRows: (
+    collection: string,
+    params: {
+      page?: number;
+      page_size?: number;
+      q?: string;
+      sort_by?: string;
+      sort_dir?: "asc" | "desc";
+      filter_field?: string;
+      filter_value?: string;
+    } = {}
+  ) => {
+    const sp = new URLSearchParams();
+    if (params.page) sp.set("page", String(params.page));
+    if (params.page_size) sp.set("page_size", String(params.page_size));
+    if (params.q) sp.set("q", params.q);
+    if (params.sort_by) sp.set("sort_by", params.sort_by);
+    if (params.sort_dir) sp.set("sort_dir", params.sort_dir);
+    if (params.filter_field && params.filter_value) {
+      sp.set("filter_field", params.filter_field);
+      sp.set("filter_value", params.filter_value);
+    }
+    return apiClient.get<DatasetPageOut>(`/admin/dataset/${encodeURIComponent(collection)}?${sp.toString()}`);
+  },
+  exportDataset: (collection: string, format: "json" | "csv" = "json") =>
+    apiClient.get<string>(`/admin/dataset/${encodeURIComponent(collection)}/export?format=${format}&limit=1000`),
+  liveFeeds: (params: { platform?: string; symbol?: string; q?: string; limit?: number } = {}) => {
+    const sp = new URLSearchParams();
+    if (params.platform && params.platform !== "all") sp.set("platform", params.platform);
+    if (params.symbol) sp.set("symbol", params.symbol);
+    if (params.q) sp.set("q", params.q);
+    sp.set("limit", String(params.limit ?? 60));
+    return apiClient.get<LiveFeedResponse>(`/admin/feeds/live?${sp.toString()}`);
+  },
 };

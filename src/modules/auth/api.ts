@@ -1,5 +1,46 @@
 import { apiClient, Page } from "@/lib/api-client";
-import type { AuthResponse, UserPreferences, UserPublic } from "@/lib/auth-context";
+import type { AuthResponse, KycStatus, UserPreferences, UserPublic } from "@/lib/auth-context";
+
+export interface KycSubmitInput {
+  legal_full_name: string;
+  date_of_birth: string;
+  nationality: string;
+  country_of_residence: string;
+  address_line: string;
+  city: string;
+  postal_code: string;
+  id_type: "passport" | "national_id" | "drivers_license";
+  id_number: string;
+  id_front_data: string;
+  id_back_data?: string | null;
+  selfie_data: string;
+  source_of_funds: string;
+}
+
+export interface KycSubmissionPublic {
+  id: string;
+  status: KycStatus;
+  legal_full_name: string;
+  date_of_birth: string;
+  nationality: string;
+  country_of_residence: string;
+  address_line: string;
+  city: string;
+  postal_code: string;
+  id_type: string;
+  id_number: string;
+  source_of_funds: string;
+  submitted_at: string;
+  reviewed_at: string | null;
+  review_notes: string | null;
+  rejection_reason: string | null;
+}
+
+export interface KycStatusResponse {
+  kyc_status: KycStatus;
+  kyc_verified_at: string | null;
+  latest_submission: KycSubmissionPublic | null;
+}
 
 export interface RegisterInput {
   email: string;
@@ -94,4 +135,6 @@ export const authApi = {
   revokeApiKey: (id: string) => apiClient.delete<void>(`/auth/api-keys/${id}`),
   myAudit: (limit = 20, offset = 0) =>
     apiClient.get<Page<AuditLogPublic>>(`/auth/audit?limit=${limit}&offset=${offset}`),
+  kycStatus: () => apiClient.get<KycStatusResponse>("/auth/kyc/status"),
+  submitKyc: (payload: KycSubmitInput) => apiClient.post<KycSubmissionPublic>("/auth/kyc/submit", payload),
 };

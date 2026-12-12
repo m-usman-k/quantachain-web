@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { apiClient, getStoredTokens, setStoredTokens } from "./api-client";
 
 export type Role = "user" | "admin";
+export type KycStatus = "not_submitted" | "pending" | "approved" | "rejected";
 
 export interface NotificationPreferences {
   push_enabled: boolean;
@@ -30,6 +31,8 @@ export interface UserPublic {
   role: Role;
   is_active: boolean;
   is_verified: boolean;
+  kyc_status?: KycStatus;
+  kyc_verified_at?: string | null;
   mfa_enabled: boolean;
   oauth_providers: string[];
   preferences: UserPreferences;

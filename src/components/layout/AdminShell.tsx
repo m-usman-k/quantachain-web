@@ -10,6 +10,9 @@ import {
   Database,
   FileSearch,
   Lock,
+  Radio,
+  ShieldCheck,
+  Table2,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -19,6 +22,9 @@ import { QuantaChainMark } from "@/components/brand/QuantaChainLogo";
 const ADMIN_NAV = [
   { href: "/admin", label: "Health", Icon: Activity },
   { href: "/admin/sources", label: "Sources & Jobs", Icon: Database },
+  { href: "/admin/feeds", label: "Live Feeds", Icon: Radio },
+  { href: "/admin/dataset", label: "Dataset Explorer", Icon: Table2 },
+  { href: "/admin/kyc", label: "KYC Review", Icon: ShieldCheck },
   { href: "/admin/models", label: "Models & Policies", Icon: Cpu },
   { href: "/admin/users", label: "Users", Icon: Users },
   { href: "/admin/audit", label: "Audit & Logs", Icon: FileSearch },
