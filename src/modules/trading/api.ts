@@ -7,7 +7,8 @@ export interface OrderCreateInput {
   quantity: number;
   price?: number;
   stop_price?: number;
-  mode: "paper";
+  mode: "live" | "paper";
+  exchange?: string;
   client_order_id: string;
 }
 
@@ -114,13 +115,59 @@ export interface TradingCapabilities {
   order_types: string[];
 }
 
+export interface ExchangeKeyOut {
+  id: string;
+  exchange: string;
+  label: string;
+  key_preview: string;
+  testnet: boolean;
+  permissions: string[];
+  is_valid: boolean;
+  last_verified_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface ExchangeKeyCreateInput {
+  exchange: string;
+  label?: string;
+  api_key: string;
+  secret: string;
+  passphrase?: string;
+  testnet?: boolean;
+}
+
+export interface UsdtDepositAddressOut {
+  coin: "USDT";
+  network: string;
+  address: string;
+  tag: string | null;
+  exchange: string;
+}
+
 export const tradingApi = {
   mode: () => apiClient.get<TradingCapabilities>("/trading/mode"),
-  portfolio: () => apiClient.get<PortfolioOut>("/trading/portfolio?mode=paper"),
-  portfolioHistory: () => apiClient.get<{ points: PortfolioHistoryPoint[] }>("/trading/portfolio/history?mode=paper"),
-  orders: (limit = 25, offset = 0) => apiClient.get<Page<OrderOut>>(`/trading/orders?limit=${limit}&offset=${offset}`),
-  fills: (limit = 25, offset = 0) => apiClient.get<Page<FillOut>>(`/trading/fills?limit=${limit}&offset=${offset}`),
+  portfolio: (mode: "live" | "paper" = "live") =>
+    apiClient.get<PortfolioOut>(`/trading/portfolio?mode=${mode}`),
+  portfolioHistory: (mode: "live" | "paper" = "live") =>
+    apiClient.get<{ points: PortfolioHistoryPoint[] }>(`/trading/portfolio/history?mode=${mode}`),
+  orders: (limit = 25, offset = 0, mode: "live" | "paper" = "live") =>
+    apiClient.get<Page<OrderOut>>(`/trading/orders?mode=${mode}&limit=${limit}&offset=${offset}`),
+  fills: (limit = 25, offset = 0, mode: "live" | "paper" = "live") =>
+    apiClient.get<Page<FillOut>>(`/trading/fills?mode=${mode}&limit=${limit}&offset=${offset}`),
   createOrder: (payload: OrderCreateInput) => apiClient.post<OrderOut>("/trading/orders", payload),
   cancelOrder: (orderId: string) => apiClient.delete<OrderOut>(`/trading/orders/${encodeURIComponent(orderId)}`),
   resetPaper: () => apiClient.post<PaperResetOut>("/trading/paper/reset"),
+  listExchangeKeys: () => apiClient.get<ExchangeKeyOut[]>("/trading/exchange-keys"),
+  addExchangeKey: (payload: ExchangeKeyCreateInput) =>
+    apiClient.post<ExchangeKeyOut>("/trading/exchange-keys", payload),
+  verifyExchangeKey: (credentialId: string) =>
+    apiClient.post<ExchangeKeyOut>(`/trading/exchange-keys/${encodeURIComponent(credentialId)}/verify`),
+  deleteExchangeKey: (credentialId: string) =>
+    apiClient.delete<void>(`/trading/exchange-keys/${encodeURIComponent(credentialId)}`),
+  usdtDepositAddress: (credentialId: string, network = "TRC20") =>
+    apiClient.get<UsdtDepositAddressOut>(
+      `/trading/exchange-keys/${encodeURIComponent(credentialId)}/deposit-address?network=${encodeURIComponent(network)}`
+    ),
 };

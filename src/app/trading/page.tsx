@@ -2,17 +2,20 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Check, Copy, KeyRound, Loader2, Wallet, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Badge, Card, ConfirmDialog, DataState, SimulationBanner } from "@/components/ui/Primitives";
+import { Badge, Card, ConfirmDialog, DataState } from "@/components/ui/Primitives";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { marketApi, type CandleOut, type MarketDepthOut } from "@/modules/market/api";
 import {
   tradingApi,
+  type ExchangeKeyOut,
   type FillOut,
   type OrderOut,
   type PortfolioHistoryPoint,
   type PortfolioOut,
   type TradingCapabilities,
+  type UsdtDepositAddressOut,
 } from "@/modules/trading/api";
 import { ApiError } from "@/lib/api-client";
 import {
@@ -36,9 +39,13 @@ import { validatePaperOrder } from "@/lib/validators";
 
 const INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 const TRADING_PAIRS = ["BTC", "ETH", "SOL", "BNB", "XRP"] as const;
+const USDT_NETWORKS = ["TRC20", "BEP20", "ERC20", "SOL", "ARBITRUM"] as const;
+const SUPPORTED_EXCHANGES = ["binance", "okx", "bybit", "kraken", "coinbase", "kucoin", "bitget", "gate"] as const;
 
 export default function TradingPage() {
   const [capabilities, setCapabilities] = useState<TradingCapabilities | null>(null);
+  const [exchangeKeys, setExchangeKeys] = useState<ExchangeKeyOut[]>([]);
+  const [selectedKeyId, setSelectedKeyId] = useState<string | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioOut | null>(null);
   const [history, setHistory] = useState<PortfolioHistoryPoint[]>([]);
   const [orders, setOrders] = useState<OrderOut[]>([]);
@@ -55,7 +62,22 @@ export default function TradingPage() {
   const [limitPrice, setLimitPrice] = useState("");
   const [stopPrice, setStopPrice] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [depositNetwork, setDepositNetwork] = useState<(typeof USDT_NETWORKS)[number]>("TRC20");
+  const [depositInfo, setDepositInfo] = useState<UsdtDepositAddressOut | null>(null);
+  const [depositLoading, setDepositLoading] = useState(false);
+  const [depositError, setDepositError] = useState<string | null>(null);
+  const [copiedAddr, setCopiedAddr] = useState(false);
+
+  const [newExchange, setNewExchange] = useState<string>("binance");
+  const [newLabel, setNewLabel] = useState("");
+  const [newApiKey, setNewApiKey] = useState("");
+  const [newSecret, setNewSecret] = useState("");
+  const [newPassphrase, setNewPassphrase] = useState("");
+  const [keySubmitting, setKeySubmitting] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
+
   const [pendingClientOrderId, setPendingClientOrderId] = useState<string | null>(null);
   const [orderValidationError, setOrderValidationError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -97,21 +119,25 @@ export default function TradingPage() {
       setError(null);
     }
     try {
-      const [cap, pf, hist, ordPage, fillPage] = await Promise.all([
+      const [cap, keys, pf, hist, ordPage, fillPage] = await Promise.all([
         tradingApi.mode().catch(() => null),
-        tradingApi.portfolio(),
-        tradingApi.portfolioHistory().catch(() => ({ points: [] })),
-        tradingApi.orders(20, 0),
-        tradingApi.fills(20, 0),
+        tradingApi.listExchangeKeys().catch(() => []),
+        tradingApi.portfolio("live"),
+        tradingApi.portfolioHistory("live").catch(() => ({ points: [] })),
+        tradingApi.orders(20, 0, "live"),
+        tradingApi.fills(20, 0, "live"),
       ]);
       setCapabilities(cap);
+      const safeKeys = Array.isArray(keys) ? keys : [];
+      setExchangeKeys(safeKeys);
+      setSelectedKeyId((prev) => (prev && safeKeys.some((k) => k.id === prev) ? prev : safeKeys[0]?.id ?? null));
       setPortfolio(pf);
       setHistory(hist.points ?? []);
       setOrders(ordPage.items);
       setFills(fillPage.items);
     } catch (err) {
       if (!silent) {
-        setError(err instanceof ApiError ? err : new ApiError("Sign in to access paper trading."));
+        setError(err instanceof ApiError ? err : new ApiError("Sign in to access live spot trading."));
       }
     } finally {
       if (!silent) setLoading(false);
@@ -130,10 +156,35 @@ export default function TradingPage() {
     void loadMarket();
   }, [loadMarket]);
 
-  const tickerSymbols = useMemo(
-    () => Array.from(new Set([...TRADING_PAIRS, symbol])),
-    [symbol]
+  const activeKey = useMemo(
+    () => exchangeKeys.find((k) => k.id === selectedKeyId) ?? exchangeKeys[0] ?? null,
+    [exchangeKeys, selectedKeyId]
   );
+
+  const loadDepositAddress = useCallback(
+    async (keyId: string, net: string) => {
+      setDepositLoading(true);
+      setDepositError(null);
+      setDepositInfo(null);
+      try {
+        const res = await tradingApi.usdtDepositAddress(keyId, net);
+        setDepositInfo(res);
+      } catch (err) {
+        setDepositError(err instanceof ApiError ? err.message : "Failed to fetch USDT deposit address.");
+      } finally {
+        setDepositLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (depositOpen && activeKey) {
+      void loadDepositAddress(activeKey.id, depositNetwork);
+    }
+  }, [depositOpen, activeKey, depositNetwork, loadDepositAddress]);
+
+  const tickerSymbols = useMemo(() => Array.from(new Set([...TRADING_PAIRS, symbol])), [symbol]);
 
   const { liveCandle, status: klineWsStatus, lastEventAt: klineEventAt } = useBinanceKline(symbol, interval);
   const { depth: wsDepth } = useBinanceDepth(symbol, 20);
@@ -144,7 +195,6 @@ export default function TradingPage() {
   const activeQuoteAt = klineEventAt ?? tickerEventAt ?? portfolio?.updated_at;
   const quoteStale = activeQuoteAt ? isQuoteStale(activeQuoteAt, nowMs) : true;
 
-  // Live mark-to-market portfolio valuation from Binance ticks
   const livePortfolio = useMemo(() => {
     if (!portfolio) return null;
     let totalUnrealized = 0;
@@ -153,7 +203,8 @@ export default function TradingPage() {
       const livePx =
         (pos.symbol === symbol ? liveCandle?.c : undefined) ??
         wsTickers[pos.symbol]?.price ??
-        pos.current_price;
+        pos.current_price ??
+        pos.avg_entry_price;
       const mv = pos.quantity * livePx;
       const cost = pos.quantity * pos.avg_entry_price;
       const uPnl = mv - cost;
@@ -204,14 +255,18 @@ export default function TradingPage() {
   };
 
   const handleOpenReview = () => {
+    if (!activeKey) {
+      setConnectOpen(true);
+      return;
+    }
     const check = validatePaperOrder({
       side,
       type: orderType,
       quantity: Number(quantity),
       limitPrice: limitPrice ? Number(limitPrice) : undefined,
       stopPrice: stopPrice ? Number(stopPrice) : undefined,
-      availableCash: livePortfolio?.cash ?? 0,
-      availablePositionQty: activePosition?.quantity ?? 0,
+      availableCash: livePortfolio?.cash ?? Number.MAX_SAFE_INTEGER,
+      availablePositionQty: activePosition?.quantity ?? Number.MAX_SAFE_INTEGER,
       referencePrice: lastPrice ?? null,
     });
     if (!check.valid) {
@@ -224,6 +279,7 @@ export default function TradingPage() {
   };
 
   const handleConfirmOrder = async () => {
+    if (!activeKey) return;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -236,10 +292,11 @@ export default function TradingPage() {
         quantity: Number(quantity),
         price: orderType === "limit" && limitPrice ? Number(limitPrice) : undefined,
         stop_price: orderType === "stop_loss" && stopPrice ? Number(stopPrice) : undefined,
-        mode: "paper",
+        mode: "live",
+        exchange: activeKey.exchange,
         client_order_id: clientOrderId,
       });
-      setFeedback(`Paper order ${res.status}: ${res.side.toUpperCase()} ${res.quantity} ${res.symbol}`);
+      setFeedback(`Live order ${res.status}: ${res.side.toUpperCase()} ${res.quantity} ${res.symbol} on ${res.exchange.toUpperCase()}`);
       setPendingClientOrderId(null);
       setReviewOpen(false);
       await load(false);
@@ -250,7 +307,7 @@ export default function TradingPage() {
         setReviewOpen(false);
         await load(false);
       } else {
-        setFeedback(err instanceof ApiError ? err.message : "Order submission failed.");
+        setFeedback(err instanceof ApiError ? err.message : "Live order submission failed.");
         setReviewOpen(false);
       }
     } finally {
@@ -267,15 +324,41 @@ export default function TradingPage() {
     }
   };
 
-  const handleReset = async () => {
-    setSubmitting(true);
+  const handleAddKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setKeyError(null);
+    setKeySubmitting(true);
     try {
-      await tradingApi.resetPaper();
-      setResetOpen(false);
-      setFeedback("Paper account reset to starting virtual balance.");
+      const created = await tradingApi.addExchangeKey({
+        exchange: newExchange,
+        label: newLabel.trim() || undefined,
+        api_key: newApiKey.trim(),
+        secret: newSecret.trim(),
+        passphrase: newPassphrase.trim() || undefined,
+        testnet: false,
+      });
+      setNewApiKey("");
+      setNewSecret("");
+      setNewPassphrase("");
+      setNewLabel("");
+      setSelectedKeyId(created.id);
+      setFeedback(`Connected ${created.exchange.toUpperCase()} (${created.key_preview}).`);
       await load(false);
+    } catch (err) {
+      setKeyError(err instanceof ApiError ? err.message : "Failed to connect exchange key.");
     } finally {
-      setSubmitting(false);
+      setKeySubmitting(false);
+    }
+  };
+
+  const handleCopyAddress = async () => {
+    if (!depositInfo?.address) return;
+    try {
+      await navigator.clipboard.writeText(depositInfo.address);
+      setCopiedAddr(true);
+      window.setTimeout(() => setCopiedAddr(false), 2000);
+    } catch {
+      setDepositError("Clipboard denied. Copy the address manually.");
     }
   };
 
@@ -288,9 +371,52 @@ export default function TradingPage() {
   const bidPressurePct = totalBidVol + totalAskVol > 0 ? (totalBidVol / (totalBidVol + totalAskVol)) * 100 : 50;
 
   return (
-    <AppShell title="Spot Paper Trading">
+    <AppShell title="Live Spot Trading">
       <div className="space-y-4">
-        <SimulationBanner />
+        {/* Live Exchange Connection & USDT Deposit Bar */}
+        <div
+          role="note"
+          className="sp-card flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-text)]">
+              LIVE SPOT
+            </span>
+            {activeKey ? (
+              <span className="sp-mono text-[var(--text-secondary)]">
+                Exchange: <strong className="uppercase text-[var(--text-primary)]">{activeKey.exchange}</strong> ({activeKey.key_preview})
+              </span>
+            ) : (
+              <span className="text-[var(--text-secondary)]">
+                Connect your exchange API key to deposit USDT and execute real spot orders.
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!activeKey) {
+                  setConnectOpen(true);
+                } else {
+                  setDepositOpen(true);
+                }
+              }}
+              className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+            >
+              <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+              Deposit USDT
+            </button>
+            <button
+              type="button"
+              onClick={() => setConnectOpen(true)}
+              className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+            >
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              {activeKey ? "Manage Exchange" : "Connect Exchange"}
+            </button>
+          </div>
+        </div>
 
         {feedback && (
           <div role="status" className="rounded-[12px] border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--accent-text)]">
@@ -298,7 +424,7 @@ export default function TradingPage() {
           </div>
         )}
 
-        {/* Pair Ticker + Virtual Equity Summary Bar */}
+        {/* Pair Ticker + Live Portfolio Summary Bar */}
         <div className="sp-card flex flex-wrap items-center justify-between gap-4 px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex flex-wrap gap-1">
@@ -342,7 +468,7 @@ export default function TradingPage() {
                 <strong>{formatCurrency(livePortfolio.equity)}</strong>
               </div>
               <div>
-                <span className="text-[var(--text-muted)]">Cash: </span>
+                <span className="text-[var(--text-muted)]">USDT Avbl: </span>
                 <strong>{formatCurrency(livePortfolio.cash)}</strong>
               </div>
               <div>
@@ -351,13 +477,6 @@ export default function TradingPage() {
                   {formatCurrency(livePortfolio.unrealized_pnl)}
                 </strong>
               </div>
-              <button
-                type="button"
-                onClick={() => setResetOpen(true)}
-                className="sp-btn-secondary px-3 py-1.5 text-[11px]"
-              >
-                Reset Balance
-              </button>
             </div>
           )}
         </div>
@@ -466,7 +585,7 @@ export default function TradingPage() {
                   </div>
                 )
               ) : liveTrades.length === 0 ? (
-                <DataState state="loading" title="Connecting trade tape…" />
+                <DataState state="loading" title="Connecting trade tape..." />
               ) : (
                 <div className="sp-mono space-y-1 text-[11px] tabular-nums">
                   <div className="grid grid-cols-3 text-[10px] uppercase text-[var(--text-muted)]">
@@ -524,11 +643,11 @@ export default function TradingPage() {
           <div className="lg:col-span-3">
             <Card
               className="flex h-full flex-col"
-              title="Spot Order"
-              subtitle={capabilities ? `Fee ${(capabilities.paper_fee_rate * 100).toFixed(2)}%` : undefined}
+              title="Live Spot Order"
+              subtitle={activeKey ? `${activeKey.exchange.toUpperCase()} · USDT pair` : "No exchange linked"}
             >
               {loading ? (
-                <DataState state="loading" title="Loading account…" />
+                <DataState state="loading" title="Loading account..." />
               ) : error ? (
                 <DataState
                   state={error.isOffline ? "disconnected" : "failed"}
@@ -539,6 +658,12 @@ export default function TradingPage() {
               ) : (
                 <div className="flex flex-1 flex-col justify-between space-y-4 text-xs">
                   <div className="space-y-3">
+                    {!activeKey && (
+                      <div className="rounded-[12px] border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-[11px] text-[var(--warning)]">
+                        Connect an exchange API key to place live spot orders and deposit USDT.
+                      </div>
+                    )}
+
                     {quoteStale && (
                       <DataState
                         state="stale"
@@ -686,7 +811,7 @@ export default function TradingPage() {
 
                     <button
                       type="button"
-                      disabled={orderType === "market" && quoteStale}
+                      disabled={Boolean(activeKey) && orderType === "market" && quoteStale}
                       onClick={handleOpenReview}
                       className={`w-full py-2.5 font-bold uppercase disabled:opacity-50 ${
                         side === "buy"
@@ -694,7 +819,7 @@ export default function TradingPage() {
                           : "rounded-[12px] bg-[var(--danger)] text-[#1a0b0e] hover:opacity-90"
                       }`}
                     >
-                      {side} {symbol}
+                      {activeKey ? `${side} ${symbol}` : "Connect Exchange API Key"}
                     </button>
                   </div>
                 </div>
@@ -737,7 +862,7 @@ export default function TradingPage() {
 
             {bottomTab === "positions" && (
               livePortfolio.positions.length === 0 ? (
-                <DataState state="empty" title="No open virtual positions" />
+                <DataState state="empty" title="No open live positions" />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -772,7 +897,7 @@ export default function TradingPage() {
 
             {bottomTab === "orders" && (
               orders.length === 0 ? (
-                <DataState state="empty" title="No paper orders recorded yet" />
+                <DataState state="empty" title="No live orders recorded yet" />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -875,7 +1000,7 @@ export default function TradingPage() {
                           fontSize: "12px",
                         }}
                       />
-                      <Line type="monotone" dataKey="equity" stroke="#34d399" dot={false} strokeWidth={2} />
+                      <Line type="monotone" dataKey="equity" stroke="#10b981" dot={false} strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -885,18 +1010,22 @@ export default function TradingPage() {
         )}
       </div>
 
+      {/* Confirm Live Spot Order Modal */}
       <ConfirmDialog
         open={reviewOpen}
-        title="Confirm Paper Order"
-        description="Virtual paper-trading order. No real funds or exchange orders are sent."
-        confirmLabel="Confirm Order"
+        title="Confirm Live Exchange Order"
+        description="Real spot order submitted directly to your connected exchange account using live funds."
+        confirmLabel="Execute Live Order"
         loading={submitting}
         onConfirm={() => void handleConfirmOrder()}
         onCancel={() => setReviewOpen(false)}
       >
         <div className="sp-mono space-y-1 rounded-[12px] bg-[var(--bg-rail)] p-3 text-xs">
           <div>
-            Asset: <strong>{symbol}</strong> · Side: <strong className="uppercase">{side}</strong>
+            Exchange: <strong className="uppercase">{activeKey?.exchange}</strong>
+          </div>
+          <div>
+            Asset: <strong>{symbol}/USDT</strong> · Side: <strong className="uppercase">{side}</strong>
           </div>
           <div>
             Type: <strong className="uppercase">{orderType}</strong> · Quantity: <strong>{quantity}</strong>
@@ -904,20 +1033,238 @@ export default function TradingPage() {
           <div>
             Est. Total: <strong>{formatCurrency(estTotal)}</strong> · Fee: <strong>{formatCurrency(estFee)}</strong>
           </div>
-          <div>Quote evaluated at: {formatUtcDate(activeQuoteAt)}</div>
         </div>
       </ConfirmDialog>
 
-      <ConfirmDialog
-        open={resetOpen}
-        title="Reset Paper Trading Account?"
-        description="This resets your virtual balance and clears open paper positions."
-        confirmLabel="Reset Balance"
-        danger
-        loading={submitting}
-        onConfirm={() => void handleReset()}
-        onCancel={() => setResetOpen(false)}
-      />
+      {/* Deposit USDT Modal (USDT-Only) */}
+      {depositOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="sp-card w-full max-w-md p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Deposit USDT</h2>
+                <p className="sp-mono text-[11px] text-[var(--text-muted)]">USDT-only deposits via your connected exchange</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDepositOpen(false)}
+                aria-label="Close deposit modal"
+                className="rounded-[10px] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="flex items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] px-3.5 py-2.5">
+                <span className="text-[var(--text-muted)]">Deposit Asset</span>
+                <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
+                  USDT (Tether) Only
+                </span>
+              </div>
+
+              <div>
+                <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Select Network</span>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {USDT_NETWORKS.map((net) => (
+                    <button
+                      key={net}
+                      type="button"
+                      onClick={() => setDepositNetwork(net)}
+                      className={`sp-mono rounded-[10px] px-3 py-1.5 text-[11px] font-semibold ${
+                        depositNetwork === net
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
+                          : "bg-[var(--bg-rail)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                      }`}
+                    >
+                      {net}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {depositLoading ? (
+                <div className="flex items-center gap-2 rounded-[12px] bg-[var(--bg-rail)] p-4 text-[var(--text-secondary)]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-text)]" />
+                  <span>Fetching {depositNetwork} USDT address...</span>
+                </div>
+              ) : depositError ? (
+                <div className="rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-3 text-[var(--danger)]">
+                  {depositError}
+                </div>
+              ) : depositInfo ? (
+                <div className="space-y-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3.5">
+                  <div className="sp-mono text-[10px] uppercase text-[var(--text-muted)]">
+                    {depositInfo.exchange} · USDT ({depositInfo.network}) Address
+                  </div>
+                  <div className="sp-mono break-all text-xs font-semibold text-[var(--text-primary)]">
+                    {depositInfo.address}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyAddress()}
+                    className="sp-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-[11px]"
+                  >
+                    {copiedAddr ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedAddr ? "Copied" : "Copy Address"}
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="rounded-[12px] border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-[11px] text-[var(--warning)]">
+                Send only <strong>USDT</strong> on the <strong>{depositNetwork}</strong> network. Sending any other coin or wrong network will result in permanent loss of funds.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Connect Exchange Modal */}
+      {connectOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="sp-card w-full max-w-lg p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Exchange API Keys</h2>
+                <p className="sp-mono text-[11px] text-[var(--text-muted)]">Encrypted at rest for real spot execution</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConnectOpen(false)}
+                aria-label="Close exchange modal"
+                className="rounded-[10px] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {exchangeKeys.length > 0 && (
+              <div className="mb-4 space-y-2 border-b border-[var(--border-subtle)] pb-4 text-xs">
+                <div className="sp-kicker">Connected Exchanges</div>
+                {exchangeKeys.map((k) => (
+                  <div key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--bg-rail)] px-3 py-2.5">
+                    <div>
+                      <span className="font-semibold uppercase text-[var(--text-primary)]">{k.exchange}</span>
+                      <span className="sp-mono ml-2 text-[var(--text-muted)]">{k.key_preview}</span>
+                      <Badge tone={k.is_valid ? "success" : "warning"} className="ml-2">
+                        {k.is_valid ? "Verified" : "Unverified"}
+                      </Badge>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedKeyId(k.id)}
+                        className={`h-8 rounded-[8px] px-2.5 text-[11px] font-medium ${
+                          selectedKeyId === k.id
+                            ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                            : "bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {selectedKeyId === k.id ? "Active" : "Use"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void tradingApi.verifyExchangeKey(k.id).then(() => load(false))}
+                        className="sp-btn-secondary h-8 px-2.5 text-[11px]"
+                      >
+                        Verify
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void tradingApi.deleteExchangeKey(k.id).then(() => load(false))}
+                        className="h-8 rounded-[8px] border border-[var(--danger)]/40 px-2.5 text-[11px] text-[var(--danger)]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={handleAddKey} className="space-y-3 text-xs">
+              {keyError && (
+                <div className="rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-2.5 text-[var(--danger)]">
+                  {keyError}
+                </div>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="ex-select" className="block text-[11px] text-[var(--text-secondary)]">Exchange</label>
+                  <select
+                    id="ex-select"
+                    name="exchange"
+                    value={newExchange}
+                    onChange={(e) => setNewExchange(e.target.value)}
+                    className="sp-input mt-1 h-10 w-full px-3 text-xs uppercase"
+                  >
+                    {SUPPORTED_EXCHANGES.map((ex) => (
+                      <option key={ex} value={ex}>
+                        {ex.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="ex-label" className="block text-[11px] text-[var(--text-secondary)]">Label</label>
+                  <input
+                    id="ex-label"
+                    name="label"
+                    type="text"
+                    value={newLabel}
+                    onChange={(e) => setNewLabel(e.target.value)}
+                    placeholder="Primary Spot"
+                    className="sp-input mt-1 h-10 w-full px-3 text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="ex-key" className="block text-[11px] text-[var(--text-secondary)]">API Key</label>
+                <input
+                  id="ex-key"
+                  name="apiKey"
+                  type="text"
+                  required
+                  value={newApiKey}
+                  onChange={(e) => setNewApiKey(e.target.value)}
+                  className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label htmlFor="ex-secret" className="block text-[11px] text-[var(--text-secondary)]">API Secret</label>
+                <input
+                  id="ex-secret"
+                  name="secret"
+                  type="password"
+                  required
+                  value={newSecret}
+                  onChange={(e) => setNewSecret(e.target.value)}
+                  className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label htmlFor="ex-pass" className="block text-[11px] text-[var(--text-secondary)]">Passphrase (OKX/KuCoin/Bitget only)</label>
+                <input
+                  id="ex-pass"
+                  name="passphrase"
+                  type="password"
+                  value={newPassphrase}
+                  onChange={(e) => setNewPassphrase(e.target.value)}
+                  className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={keySubmitting}
+                className="sp-btn-primary inline-flex h-10 w-full items-center justify-center gap-2 text-xs disabled:opacity-60"
+              >
+                {keySubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Connect &amp; Verify Exchange Key
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
