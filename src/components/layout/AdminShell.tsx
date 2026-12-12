@@ -10,6 +10,7 @@ import {
   Cpu,
   Database,
   FileSearch,
+  FlaskConical,
   Lock,
   Radio,
   ShieldCheck,
@@ -30,6 +31,7 @@ const ADMIN_NAV = [
   { href: "/admin/models", label: "Models & Policies", Icon: Cpu },
   { href: "/admin/users", label: "Users", Icon: Users },
   { href: "/admin/audit", label: "Audit & Logs", Icon: FileSearch },
+  { href: "/admin/tests", label: "Test Runner", Icon: FlaskConical },
 ];
 
 export function AdminShell({

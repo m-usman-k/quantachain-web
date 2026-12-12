@@ -208,6 +208,44 @@ export interface LiveFeedResponse {
   generated_at: string;
 }
 
+export interface TestCaseOut {
+  nodeid: string;
+  module: string;
+  name: string;
+  status: "passed" | "failed" | "skipped" | "error";
+  duration_ms: number;
+  error: string | null;
+}
+
+export interface TestRunSummary {
+  id: string;
+  scope: "full" | "module" | "test";
+  target: string | null;
+  status: "queued" | "running" | "passed" | "failed" | "error";
+  triggered_by: string;
+  triggered_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  errors: number;
+}
+
+export interface TestRunDetail extends TestRunSummary {
+  cases: TestCaseOut[];
+  raw_output: string;
+  error_message: string | null;
+}
+
+export interface TestCatalogOut {
+  total_tests: number;
+  modules: { module: string; count: number; tests: string[] }[];
+  feature_mapping: { feature: string; modules: string[]; covered: boolean; test_count: number }[];
+}
+
 export const adminApi = {
   overview: () => apiClient.get<AdminOverviewOut>("/admin/overview"),
   health: () => apiClient.get<Record<string, unknown>>("/admin/health"),
@@ -305,4 +343,10 @@ export const adminApi = {
   hotWallets: () => apiClient.get<HotWalletOut[]>("/wallets/admin/hot-wallets"),
   scanDeposits: () => apiClient.post<Record<string, number | string>>("/wallets/admin/scan"),
   runSweep: () => apiClient.post<Record<string, number | string>>("/wallets/admin/sweep"),
+  testsCatalog: (refresh = false) =>
+    apiClient.get<TestCatalogOut>(`/admin/tests/catalog?refresh=${refresh ? "true" : "false"}`),
+  runTests: (payload: { scope: "full" | "module" | "test"; target?: string | null }) =>
+    apiClient.post<TestRunDetail>("/admin/tests/run", payload),
+  testRuns: (limit = 25) => apiClient.get<TestRunSummary[]>(`/admin/tests/runs?limit=${limit}`),
+  getTestRun: (runId: string) => apiClient.get<TestRunDetail>(`/admin/tests/runs/${encodeURIComponent(runId)}`),
 };

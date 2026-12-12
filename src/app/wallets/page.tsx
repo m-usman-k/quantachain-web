@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, Loader2, RefreshCw, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Check, Copy, Loader2, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge, Card, DataState } from "@/components/ui/Primitives";
+import { useAuth } from "@/lib/auth-context";
 import { walletsApi, type WalletNetwork, type WalletOut, type WalletTransactionOut, type WithdrawalOut } from "@/modules/wallets/api";
 import { ApiError } from "@/lib/api-client";
 import { formatNumber, formatUtcDate } from "@/lib/format";
@@ -23,6 +25,8 @@ const STATUS_TONE: Record<string, "neutral" | "success" | "warning" | "danger" |
 };
 
 export default function WalletsPage() {
+  const { user } = useAuth();
+  const kycApproved = user?.kyc_status === "approved";
   const [wallets, setWallets] = useState<WalletOut[]>([]);
   const [networks, setNetworks] = useState<WalletNetwork[]>([]);
   const [transactions, setTransactions] = useState<WalletTransactionOut[]>([]);
@@ -111,24 +115,30 @@ export default function WalletsPage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Clipboard denied — copy the address manually.");
+      setError("Clipboard denied. Copy the address manually.");
     }
   };
 
   const submitWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!kycApproved) {
+      setWdError("Complete KYC verification in Settings before requesting a withdrawal.");
+      return;
+    }
     setWdError(null);
     setFeedback(null);
     setWdSubmitting(true);
     try {
+      const idemId = `wd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       const res = await walletsApi.requestWithdrawal({
         chain: wdChain,
         asset: wdAsset,
         amount: Number(wdAmount),
         to_address: wdAddress.trim(),
+        client_withdrawal_id: idemId,
       });
       setFeedback(
-        `Withdrawal ${res.id.slice(0, 8)}… requested for ${formatNumber(res.amount, 6)} ${res.asset} — awaiting approval.`
+        `Withdrawal ${res.id.slice(0, 8)}... requested for ${formatNumber(res.amount, 6)} ${res.asset} (awaiting approval).`
       );
       setWdAmount("");
       setWdAddress("");
@@ -289,7 +299,7 @@ export default function WalletsPage() {
                           {tx.tx_hash ? (
                             <span className="text-[var(--text-muted)]">{tx.tx_hash.slice(0, 10)}…</span>
                           ) : (
-                            <span className="text-[var(--text-muted)]">—</span>
+                            <span className="text-[var(--text-muted)]">-</span>
                           )}
                         </td>
                       </tr>
@@ -302,6 +312,17 @@ export default function WalletsPage() {
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Withdraw" subtitle="Withdrawals are reviewed before they are broadcast on-chain">
+              {!kycApproved && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-xs">
+                  <div className="flex items-center gap-2 text-[var(--text-primary)]">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+                    <span>KYC verification is required before requesting withdrawals.</span>
+                  </div>
+                  <Link href="/settings?tab=kyc" className="sp-btn-primary inline-flex h-8 items-center px-3 text-[11px]">
+                    Verify KYC
+                  </Link>
+                </div>
+              )}
               <form onSubmit={submitWithdrawal} className="space-y-3 text-xs">
                 {wdError && (
                   <div role="alert" className="rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-2.5 text-[var(--danger)]">
@@ -371,7 +392,7 @@ export default function WalletsPage() {
                 </div>
                 <button
                   type="submit"
-                  disabled={wdSubmitting}
+                  disabled={wdSubmitting || !kycApproved}
                   className="sp-btn-primary inline-flex h-10 w-full items-center justify-center gap-2 text-xs disabled:opacity-60"
                 >
                   {wdSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

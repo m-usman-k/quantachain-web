@@ -87,6 +87,7 @@ export interface WithdrawalCreateInput {
   asset: string;
   amount: number;
   to_address: string;
+  client_withdrawal_id?: string;
 }
 
 export const walletsApi = {

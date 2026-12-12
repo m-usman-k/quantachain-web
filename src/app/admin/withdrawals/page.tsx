@@ -234,7 +234,7 @@ export default function AdminWithdrawalsPage() {
                             Review
                           </button>
                         ) : (
-                          <span className="text-[var(--text-muted)]">—</span>
+                          <span className="text-[var(--text-muted)]">-</span>
                         )}
                       </td>
                     </tr>
