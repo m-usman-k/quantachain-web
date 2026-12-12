@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Check, Copy, KeyRound, Loader2, ShieldAlert, Wallet, X } from "lucide-react";
+import { ShieldAlert, Wallet } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { Badge, Card, ConfirmDialog, DataState } from "@/components/ui/Primitives";
@@ -11,13 +11,11 @@ import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { marketApi, type CandleOut, type MarketDepthOut } from "@/modules/market/api";
 import {
   tradingApi,
-  type ExchangeKeyOut,
   type FillOut,
   type OrderOut,
   type PortfolioHistoryPoint,
   type PortfolioOut,
   type TradingCapabilities,
-  type UsdtDepositAddressOut,
 } from "@/modules/trading/api";
 import { ApiError } from "@/lib/api-client";
 import {
@@ -41,16 +39,12 @@ import { validatePaperOrder } from "@/lib/validators";
 
 const INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 const TRADING_PAIRS = ["BTC", "ETH", "SOL", "BNB", "XRP"] as const;
-const USDT_NETWORKS = ["TRC20", "BEP20", "ERC20", "SOL", "ARBITRUM"] as const;
-const SUPPORTED_EXCHANGES = ["binance", "okx", "bybit", "kraken", "coinbase", "kucoin", "bitget", "gate"] as const;
 
 export default function TradingPage() {
   const { user } = useAuth();
   const kycStatus = user?.kyc_status ?? "not_submitted";
   const kycApproved = kycStatus === "approved";
   const [capabilities, setCapabilities] = useState<TradingCapabilities | null>(null);
-  const [exchangeKeys, setExchangeKeys] = useState<ExchangeKeyOut[]>([]);
-  const [selectedKeyId, setSelectedKeyId] = useState<string | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioOut | null>(null);
   const [history, setHistory] = useState<PortfolioHistoryPoint[]>([]);
   const [orders, setOrders] = useState<OrderOut[]>([]);
@@ -67,21 +61,6 @@ export default function TradingPage() {
   const [limitPrice, setLimitPrice] = useState("");
   const [stopPrice, setStopPrice] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [depositOpen, setDepositOpen] = useState(false);
-  const [depositNetwork, setDepositNetwork] = useState<(typeof USDT_NETWORKS)[number]>("TRC20");
-  const [depositInfo, setDepositInfo] = useState<UsdtDepositAddressOut | null>(null);
-  const [depositLoading, setDepositLoading] = useState(false);
-  const [depositError, setDepositError] = useState<string | null>(null);
-  const [copiedAddr, setCopiedAddr] = useState(false);
-
-  const [newExchange, setNewExchange] = useState<string>("binance");
-  const [newLabel, setNewLabel] = useState("");
-  const [newApiKey, setNewApiKey] = useState("");
-  const [newSecret, setNewSecret] = useState("");
-  const [newPassphrase, setNewPassphrase] = useState("");
-  const [keySubmitting, setKeySubmitting] = useState(false);
-  const [keyError, setKeyError] = useState<string | null>(null);
 
   const [pendingClientOrderId, setPendingClientOrderId] = useState<string | null>(null);
   const [orderValidationError, setOrderValidationError] = useState<string | null>(null);
@@ -124,18 +103,14 @@ export default function TradingPage() {
       setError(null);
     }
     try {
-      const [cap, keys, pf, hist, ordPage, fillPage] = await Promise.all([
+      const [cap, pf, hist, ordPage, fillPage] = await Promise.all([
         tradingApi.mode().catch(() => null),
-        tradingApi.listExchangeKeys().catch(() => []),
         tradingApi.portfolio("live"),
         tradingApi.portfolioHistory("live").catch(() => ({ points: [] })),
         tradingApi.orders(20, 0, "live"),
         tradingApi.fills(20, 0, "live"),
       ]);
       setCapabilities(cap);
-      const safeKeys = Array.isArray(keys) ? keys : [];
-      setExchangeKeys(safeKeys);
-      setSelectedKeyId((prev) => (prev && safeKeys.some((k) => k.id === prev) ? prev : safeKeys[0]?.id ?? null));
       setPortfolio(pf);
       setHistory(hist.points ?? []);
       setOrders(ordPage.items);
@@ -160,34 +135,6 @@ export default function TradingPage() {
   useEffect(() => {
     void loadMarket();
   }, [loadMarket]);
-
-  const activeKey = useMemo(
-    () => exchangeKeys.find((k) => k.id === selectedKeyId) ?? exchangeKeys[0] ?? null,
-    [exchangeKeys, selectedKeyId]
-  );
-
-  const loadDepositAddress = useCallback(
-    async (keyId: string, net: string) => {
-      setDepositLoading(true);
-      setDepositError(null);
-      setDepositInfo(null);
-      try {
-        const res = await tradingApi.usdtDepositAddress(keyId, net);
-        setDepositInfo(res);
-      } catch (err) {
-        setDepositError(err instanceof ApiError ? err.message : "Failed to fetch USDT deposit address.");
-      } finally {
-        setDepositLoading(false);
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    if (depositOpen && activeKey) {
-      void loadDepositAddress(activeKey.id, depositNetwork);
-    }
-  }, [depositOpen, activeKey, depositNetwork, loadDepositAddress]);
 
   const tickerSymbols = useMemo(() => Array.from(new Set([...TRADING_PAIRS, symbol])), [symbol]);
 
@@ -264,10 +211,6 @@ export default function TradingPage() {
       setOrderValidationError("Complete KYC verification in Settings before placing live orders.");
       return;
     }
-    if (!activeKey) {
-      setConnectOpen(true);
-      return;
-    }
     const check = validatePaperOrder({
       side,
       type: orderType,
@@ -288,7 +231,6 @@ export default function TradingPage() {
   };
 
   const handleConfirmOrder = async () => {
-    if (!activeKey) return;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -302,10 +244,9 @@ export default function TradingPage() {
         price: orderType === "limit" && limitPrice ? Number(limitPrice) : undefined,
         stop_price: orderType === "stop_loss" && stopPrice ? Number(stopPrice) : undefined,
         mode: "live",
-        exchange: activeKey.exchange,
         client_order_id: clientOrderId,
       });
-      setFeedback(`Live order ${res.status}: ${res.side.toUpperCase()} ${res.quantity} ${res.symbol} on ${res.exchange.toUpperCase()}`);
+      setFeedback(`Order ${res.status}: ${res.side.toUpperCase()} ${res.quantity} ${res.symbol} (wallet-funded)`);
       setPendingClientOrderId(null);
       setReviewOpen(false);
       await load(false);
@@ -333,44 +274,6 @@ export default function TradingPage() {
     }
   };
 
-  const handleAddKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setKeyError(null);
-    setKeySubmitting(true);
-    try {
-      const created = await tradingApi.addExchangeKey({
-        exchange: newExchange,
-        label: newLabel.trim() || undefined,
-        api_key: newApiKey.trim(),
-        secret: newSecret.trim(),
-        passphrase: newPassphrase.trim() || undefined,
-        testnet: false,
-      });
-      setNewApiKey("");
-      setNewSecret("");
-      setNewPassphrase("");
-      setNewLabel("");
-      setSelectedKeyId(created.id);
-      setFeedback(`Connected ${created.exchange.toUpperCase()} (${created.key_preview}).`);
-      await load(false);
-    } catch (err) {
-      setKeyError(err instanceof ApiError ? err.message : "Failed to connect exchange key.");
-    } finally {
-      setKeySubmitting(false);
-    }
-  };
-
-  const handleCopyAddress = async () => {
-    if (!depositInfo?.address) return;
-    try {
-      await navigator.clipboard.writeText(depositInfo.address);
-      setCopiedAddr(true);
-      window.setTimeout(() => setCopiedAddr(false), 2000);
-    } catch {
-      setDepositError("Clipboard denied. Copy the address manually.");
-    }
-  };
-
   const asksSlice = depth?.asks.slice(0, 8) ?? [];
   const bidsSlice = depth?.bids.slice(0, 8) ?? [];
   const maxAskAmt = Math.max(...asksSlice.map((a) => a.amount), 0.0001);
@@ -389,10 +292,10 @@ export default function TradingPage() {
               <span>
                 <strong>KYC Verification Required for Live Trading:</strong>{" "}
                 {kycStatus === "pending"
-                  ? "Your identity submission is pending admin review. Live orders, exchange keys, and USDT deposits remain locked until approved."
+                  ? "Your identity submission is pending admin review. Wallet-funded live orders remain locked until approved."
                   : kycStatus === "rejected"
                   ? "Your previous KYC submission was rejected. Please resubmit updated documents to unlock live trading."
-                  : "Submit your identity verification documents for admin review before placing live orders, connecting exchange keys, or depositing USDT."}
+                  : "Submit your identity verification documents for admin review before placing wallet-funded live orders."}
               </span>
             </div>
             <Link href="/settings?tab=kyc" className="sp-btn-primary inline-flex h-9 items-center px-3.5 text-xs">
@@ -401,54 +304,21 @@ export default function TradingPage() {
           </div>
         )}
 
-        {/* Live Exchange Connection & USDT Deposit Bar */}
-        <div
-          role="note"
-          className="sp-card flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs"
-        >
+        {/* Wallet funding bar */}
+        <div role="note" className="sp-card flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-text)]">
-              LIVE SPOT
+              WALLET
             </span>
-            {activeKey ? (
-              <span className="sp-mono text-[var(--text-secondary)]">
-                Exchange: <strong className="uppercase text-[var(--text-primary)]">{activeKey.exchange}</strong> ({activeKey.key_preview})
-              </span>
-            ) : (
-              <span className="text-[var(--text-secondary)]">
-                Connect your exchange API key to deposit USDT and execute real spot orders.
-              </span>
-            )}
+            <span className="sp-mono text-[var(--text-secondary)]">
+              Trading is funded by your custodial wallet. Available:{" "}
+              <strong className="text-[var(--text-primary)]">{formatCurrency(portfolio?.cash ?? 0)} USDT</strong>
+            </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={!kycApproved}
-              onClick={() => {
-                if (!kycApproved) return;
-                if (!activeKey) {
-                  setConnectOpen(true);
-                } else {
-                  setDepositOpen(true);
-                }
-              }}
-              className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs disabled:opacity-50"
-            >
-              <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-              Deposit USDT
-            </button>
-            <button
-              type="button"
-              disabled={!kycApproved}
-              onClick={() => {
-                if (kycApproved) setConnectOpen(true);
-              }}
-              className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs disabled:opacity-50"
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              {activeKey ? "Manage Exchange" : "Connect Exchange"}
-            </button>
-          </div>
+          <Link href="/wallets" className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs">
+            <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+            Deposit / Manage wallet
+          </Link>
         </div>
 
         {feedback && (
@@ -676,8 +546,8 @@ export default function TradingPage() {
           <div className="lg:col-span-3">
             <Card
               className="flex h-full flex-col"
-              title="Live Spot Order"
-              subtitle={activeKey ? `${activeKey.exchange.toUpperCase()} · USDT pair` : "No exchange linked"}
+              title="Spot Order"
+              subtitle={`Wallet · ${symbol}/USDT`}
             >
               {loading ? (
                 <DataState state="loading" title="Loading account..." />
@@ -691,12 +561,6 @@ export default function TradingPage() {
               ) : (
                 <div className="flex flex-1 flex-col justify-between space-y-4 text-xs">
                   <div className="space-y-3">
-                    {!activeKey && (
-                      <div className="rounded-[12px] border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-[11px] text-[var(--warning)]">
-                        Connect an exchange API key to place live spot orders and deposit USDT.
-                      </div>
-                    )}
-
                     {quoteStale && (
                       <DataState
                         state="stale"
@@ -844,7 +708,7 @@ export default function TradingPage() {
 
                     <button
                       type="button"
-                      disabled={Boolean(activeKey) && orderType === "market" && quoteStale}
+                      disabled={orderType === "market" && quoteStale}
                       onClick={handleOpenReview}
                       className={`w-full py-2.5 font-bold uppercase disabled:opacity-50 ${
                         side === "buy"
@@ -852,7 +716,7 @@ export default function TradingPage() {
                           : "rounded-[12px] bg-[var(--danger)] text-[#1a0b0e] hover:opacity-90"
                       }`}
                     >
-                      {activeKey ? `${side} ${symbol}` : "Connect Exchange API Key"}
+                      {side} {symbol}
                     </button>
                   </div>
                 </div>
@@ -1043,19 +907,19 @@ export default function TradingPage() {
         )}
       </div>
 
-      {/* Confirm Live Spot Order Modal */}
+      {/* Confirm order modal */}
       <ConfirmDialog
         open={reviewOpen}
-        title="Confirm Live Exchange Order"
-        description="Real spot order submitted directly to your connected exchange account using live funds."
-        confirmLabel="Execute Live Order"
+        title="Confirm Order"
+        description="Order funded by your custodial wallet balance and settled internally at live market prices."
+        confirmLabel="Execute Order"
         loading={submitting}
         onConfirm={() => void handleConfirmOrder()}
         onCancel={() => setReviewOpen(false)}
       >
         <div className="sp-mono space-y-1 rounded-[12px] bg-[var(--bg-rail)] p-3 text-xs">
           <div>
-            Exchange: <strong className="uppercase">{activeKey?.exchange}</strong>
+            Funding: <strong className="uppercase">Wallet (USDT)</strong>
           </div>
           <div>
             Asset: <strong>{symbol}/USDT</strong> · Side: <strong className="uppercase">{side}</strong>
@@ -1069,235 +933,6 @@ export default function TradingPage() {
         </div>
       </ConfirmDialog>
 
-      {/* Deposit USDT Modal (USDT-Only) */}
-      {depositOpen && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="sp-card w-full max-w-md p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Deposit USDT</h2>
-                <p className="sp-mono text-[11px] text-[var(--text-muted)]">USDT-only deposits via your connected exchange</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDepositOpen(false)}
-                aria-label="Close deposit modal"
-                className="rounded-[10px] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-4 text-xs">
-              <div className="flex items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] px-3.5 py-2.5">
-                <span className="text-[var(--text-muted)]">Deposit Asset</span>
-                <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
-                  USDT (Tether) Only
-                </span>
-              </div>
-
-              <div>
-                <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Select Network</span>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {USDT_NETWORKS.map((net) => (
-                    <button
-                      key={net}
-                      type="button"
-                      onClick={() => setDepositNetwork(net)}
-                      className={`sp-mono rounded-[10px] px-3 py-1.5 text-[11px] font-semibold ${
-                        depositNetwork === net
-                          ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
-                          : "bg-[var(--bg-rail)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-                      }`}
-                    >
-                      {net}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {depositLoading ? (
-                <div className="flex items-center gap-2 rounded-[12px] bg-[var(--bg-rail)] p-4 text-[var(--text-secondary)]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-text)]" />
-                  <span>Fetching {depositNetwork} USDT address...</span>
-                </div>
-              ) : depositError ? (
-                <div className="rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-3 text-[var(--danger)]">
-                  {depositError}
-                </div>
-              ) : depositInfo ? (
-                <div className="space-y-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3.5">
-                  <div className="sp-mono text-[10px] uppercase text-[var(--text-muted)]">
-                    {depositInfo.exchange} · USDT ({depositInfo.network}) Address
-                  </div>
-                  <div className="sp-mono break-all text-xs font-semibold text-[var(--text-primary)]">
-                    {depositInfo.address}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyAddress()}
-                    className="sp-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-[11px]"
-                  >
-                    {copiedAddr ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedAddr ? "Copied" : "Copy Address"}
-                  </button>
-                </div>
-              ) : null}
-
-              <div className="rounded-[12px] border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-[11px] text-[var(--warning)]">
-                Send only <strong>USDT</strong> on the <strong>{depositNetwork}</strong> network. Sending any other coin or wrong network will result in permanent loss of funds.
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Connect Exchange Modal */}
-      {connectOpen && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="sp-card w-full max-w-lg p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Exchange API Keys</h2>
-                <p className="sp-mono text-[11px] text-[var(--text-muted)]">Encrypted at rest for real spot execution</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setConnectOpen(false)}
-                aria-label="Close exchange modal"
-                className="rounded-[10px] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {exchangeKeys.length > 0 && (
-              <div className="mb-4 space-y-2 border-b border-[var(--border-subtle)] pb-4 text-xs">
-                <div className="sp-kicker">Connected Exchanges</div>
-                {exchangeKeys.map((k) => (
-                  <div key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--bg-rail)] px-3 py-2.5">
-                    <div>
-                      <span className="font-semibold uppercase text-[var(--text-primary)]">{k.exchange}</span>
-                      <span className="sp-mono ml-2 text-[var(--text-muted)]">{k.key_preview}</span>
-                      <Badge tone={k.is_valid ? "success" : "warning"} className="ml-2">
-                        {k.is_valid ? "Verified" : "Unverified"}
-                      </Badge>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedKeyId(k.id)}
-                        className={`h-8 rounded-[8px] px-2.5 text-[11px] font-medium ${
-                          selectedKeyId === k.id
-                            ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                            : "bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        {selectedKeyId === k.id ? "Active" : "Use"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void tradingApi.verifyExchangeKey(k.id).then(() => load(false))}
-                        className="sp-btn-secondary h-8 px-2.5 text-[11px]"
-                      >
-                        Verify
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void tradingApi.deleteExchangeKey(k.id).then(() => load(false))}
-                        className="h-8 rounded-[8px] border border-[var(--danger)]/40 px-2.5 text-[11px] text-[var(--danger)]"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <form onSubmit={handleAddKey} className="space-y-3 text-xs">
-              {keyError && (
-                <div className="rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-2.5 text-[var(--danger)]">
-                  {keyError}
-                </div>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="ex-select" className="block text-[11px] text-[var(--text-secondary)]">Exchange</label>
-                  <select
-                    id="ex-select"
-                    name="exchange"
-                    value={newExchange}
-                    onChange={(e) => setNewExchange(e.target.value)}
-                    className="sp-input mt-1 h-10 w-full px-3 text-xs uppercase"
-                  >
-                    {SUPPORTED_EXCHANGES.map((ex) => (
-                      <option key={ex} value={ex}>
-                        {ex.toUpperCase()}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="ex-label" className="block text-[11px] text-[var(--text-secondary)]">Label</label>
-                  <input
-                    id="ex-label"
-                    name="label"
-                    type="text"
-                    value={newLabel}
-                    onChange={(e) => setNewLabel(e.target.value)}
-                    placeholder="Primary Spot"
-                    className="sp-input mt-1 h-10 w-full px-3 text-xs"
-                  />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="ex-key" className="block text-[11px] text-[var(--text-secondary)]">API Key</label>
-                <input
-                  id="ex-key"
-                  name="apiKey"
-                  type="text"
-                  required
-                  value={newApiKey}
-                  onChange={(e) => setNewApiKey(e.target.value)}
-                  className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
-                />
-              </div>
-              <div>
-                <label htmlFor="ex-secret" className="block text-[11px] text-[var(--text-secondary)]">API Secret</label>
-                <input
-                  id="ex-secret"
-                  name="secret"
-                  type="password"
-                  required
-                  value={newSecret}
-                  onChange={(e) => setNewSecret(e.target.value)}
-                  className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
-                />
-              </div>
-              <div>
-                <label htmlFor="ex-pass" className="block text-[11px] text-[var(--text-secondary)]">Passphrase (OKX/KuCoin/Bitget only)</label>
-                <input
-                  id="ex-pass"
-                  name="passphrase"
-                  type="password"
-                  value={newPassphrase}
-                  onChange={(e) => setNewPassphrase(e.target.value)}
-                  className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={keySubmitting}
-                className="sp-btn-primary inline-flex h-10 w-full items-center justify-center gap-2 text-xs disabled:opacity-60"
-              >
-                {keySubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Connect &amp; Verify Exchange Key
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </AppShell>
   );
 }

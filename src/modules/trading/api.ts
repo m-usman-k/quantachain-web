@@ -106,44 +106,13 @@ export interface PaperResetOut {
 export interface TradingCapabilities {
   paper: boolean;
   live_enabled: boolean;
-  supported_exchanges: string[];
-  default_exchange: string;
+  kyc_required_for_live: boolean;
+  wallet_enabled: boolean;
   quote_asset: string;
   paper_starting_balance: number;
   paper_fee_rate: number;
   paper_slippage_bps: number;
   order_types: string[];
-}
-
-export interface ExchangeKeyOut {
-  id: string;
-  exchange: string;
-  label: string;
-  key_preview: string;
-  testnet: boolean;
-  permissions: string[];
-  is_valid: boolean;
-  last_verified_at: string | null;
-  last_error: string | null;
-  created_at: string;
-  updated_at: string | null;
-}
-
-export interface ExchangeKeyCreateInput {
-  exchange: string;
-  label?: string;
-  api_key: string;
-  secret: string;
-  passphrase?: string;
-  testnet?: boolean;
-}
-
-export interface UsdtDepositAddressOut {
-  coin: "USDT";
-  network: string;
-  address: string;
-  tag: string | null;
-  exchange: string;
 }
 
 export const tradingApi = {
@@ -159,15 +128,4 @@ export const tradingApi = {
   createOrder: (payload: OrderCreateInput) => apiClient.post<OrderOut>("/trading/orders", payload),
   cancelOrder: (orderId: string) => apiClient.delete<OrderOut>(`/trading/orders/${encodeURIComponent(orderId)}`),
   resetPaper: () => apiClient.post<PaperResetOut>("/trading/paper/reset"),
-  listExchangeKeys: () => apiClient.get<ExchangeKeyOut[]>("/trading/exchange-keys"),
-  addExchangeKey: (payload: ExchangeKeyCreateInput) =>
-    apiClient.post<ExchangeKeyOut>("/trading/exchange-keys", payload),
-  verifyExchangeKey: (credentialId: string) =>
-    apiClient.post<ExchangeKeyOut>(`/trading/exchange-keys/${encodeURIComponent(credentialId)}/verify`),
-  deleteExchangeKey: (credentialId: string) =>
-    apiClient.delete<void>(`/trading/exchange-keys/${encodeURIComponent(credentialId)}`),
-  usdtDepositAddress: (credentialId: string, network = "TRC20") =>
-    apiClient.get<UsdtDepositAddressOut>(
-      `/trading/exchange-keys/${encodeURIComponent(credentialId)}/deposit-address?network=${encodeURIComponent(network)}`
-    ),
 };

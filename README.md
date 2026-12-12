@@ -17,7 +17,8 @@ and WebSocket streams.
 | 6 | Risk Assessment & Fraud Indicators | `/risk` | Category-separated evidence (Market, Liquidity, Concentration, Contract/Slither, Data Quality), `Not Assessed` / `Unclassified` states, DEX pair watcher, AML blacklist |
 | 7 | Admin Dashboard & Monitoring | `/admin/*` | Separate admin console: system health & CPU/RAM metrics, provider rate limits, job scheduler & source controls, model pause/override/rollback, user management, hash-chained audit logs |
 | 8 | Interactive Research Portal | `/research` | Multi-metric aligned charts, bounded natural-language query assistant with evidence links, macro insights, CSV/JSON snapshot export |
-| 9 | Trading & Order Execution | `/trading` | Prominent Simulation Mode banner, virtual spot portfolio, Market/Limit/Stop-Loss orders with 5s stale-quote block, idempotency keys, review & confirm modal, weighted-average PnL |
+| 9 | Trading & Order Execution | `/trading` | Wallet-funded spot trading, Market/Limit/Stop-Loss orders with 5s stale-quote block, idempotency keys, review & confirm modal, weighted-average PnL |
+| — | Custodial Wallet | `/wallets` | Per-network deposit addresses with QR-ready copy, balances, activity ledger, and withdrawal requests |
 
 ## Quick start
 

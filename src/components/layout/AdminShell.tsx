@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   ArrowLeft,
+  Banknote,
   Cpu,
   Database,
   FileSearch,
@@ -25,6 +26,7 @@ const ADMIN_NAV = [
   { href: "/admin/feeds", label: "Live Feeds", Icon: Radio },
   { href: "/admin/dataset", label: "Dataset Explorer", Icon: Table2 },
   { href: "/admin/kyc", label: "KYC Review", Icon: ShieldCheck },
+  { href: "/admin/withdrawals", label: "Withdrawals", Icon: Banknote },
   { href: "/admin/models", label: "Models & Policies", Icon: Cpu },
   { href: "/admin/users", label: "Users", Icon: Users },
   { href: "/admin/audit", label: "Audit & Logs", Icon: FileSearch },

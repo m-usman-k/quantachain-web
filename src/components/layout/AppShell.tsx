@@ -12,6 +12,7 @@ import { QuantaChainLogo } from "@/components/brand/QuantaChainLogo";
 const NAV_ITEMS = [
   { href: "/markets", label: "markets" },
   { href: "/trading", label: "trade" },
+  { href: "/wallets", label: "wallet" },
   { href: "/onchain", label: "on-chain" },
   { href: "/sentiment", label: "news" },
   { href: "/forecasts", label: "forecasts" },

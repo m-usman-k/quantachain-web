@@ -1,4 +1,15 @@
 import { apiClient, Page } from "@/lib/api-client";
+import type { WithdrawalOut } from "@/modules/wallets/api";
+
+export interface HotWalletOut {
+  chain: string;
+  chain_name: string;
+  asset: string;
+  address: string;
+  balance: number;
+  min_balance: number;
+  low: boolean;
+}
 
 export interface AdminOverviewOut {
   sources_connected: number;
@@ -281,4 +292,17 @@ export const adminApi = {
     sp.set("limit", String(params.limit ?? 60));
     return apiClient.get<LiveFeedResponse>(`/admin/feeds/live?${sp.toString()}`);
   },
+  walletWithdrawals: (status = "pending", limit = 50, offset = 0) =>
+    apiClient.get<Page<WithdrawalOut>>(
+      `/wallets/admin/withdrawals?status=${encodeURIComponent(status)}&limit=${limit}&offset=${offset}`
+    ),
+  decideWithdrawal: (id: string, approve: boolean, note?: string) =>
+    apiClient.post<WithdrawalOut>(`/wallets/admin/withdrawals/${encodeURIComponent(id)}/decision`, { approve, note }),
+  markWithdrawalSent: (id: string, txHash: string) =>
+    apiClient.post<WithdrawalOut>(
+      `/wallets/admin/withdrawals/${encodeURIComponent(id)}/mark-sent?tx_hash=${encodeURIComponent(txHash)}`
+    ),
+  hotWallets: () => apiClient.get<HotWalletOut[]>("/wallets/admin/hot-wallets"),
+  scanDeposits: () => apiClient.post<Record<string, number | string>>("/wallets/admin/scan"),
+  runSweep: () => apiClient.post<Record<string, number | string>>("/wallets/admin/sweep"),
 };

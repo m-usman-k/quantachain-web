@@ -125,7 +125,7 @@ export function KycSettingsPanel({ onUpdated }: { onUpdated: () => Promise<void>
   return (
     <Card
       title="Identity Verification (KYC)"
-      subtitle="Required before live trading, connecting exchange API keys, and USDT deposits"
+      subtitle="Required before wallet-funded live trading and on-chain deposits"
     >
       {loading ? (
         <div className="flex items-center gap-2 py-6 text-xs text-[var(--text-muted)]">
