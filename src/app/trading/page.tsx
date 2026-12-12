@@ -260,6 +260,10 @@ export default function TradingPage() {
   };
 
   const handleOpenReview = () => {
+    if (!kycApproved) {
+      setOrderValidationError("Complete KYC verification in Settings before placing live orders.");
+      return;
+    }
     if (!activeKey) {
       setConnectOpen(true);
       return;
