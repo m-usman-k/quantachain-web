@@ -212,9 +212,13 @@ export interface TestCaseOut {
   nodeid: string;
   module: string;
   name: string;
+  tool?: string;
   status: "passed" | "failed" | "skipped" | "error";
   duration_ms: number;
   error: string | null;
+  output?: string | null;
+  screenshot_b64?: string | null;
+  screenshot_mime?: string | null;
 }
 
 export interface TestRunSummary {
@@ -242,7 +246,8 @@ export interface TestRunDetail extends TestRunSummary {
 
 export interface TestCatalogOut {
   total_tests: number;
-  modules: { module: string; count: number; tests: string[] }[];
+  tools?: { tool: string; count: number }[];
+  modules: { module: string; tool?: string; count: number; tests: string[] }[];
   feature_mapping: { feature: string; modules: string[]; covered: boolean; test_count: number }[];
 }
 

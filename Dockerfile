@@ -3,6 +3,7 @@ FROM node:22-alpine AS base
 
 FROM base AS deps
 WORKDIR /app
+ENV CYPRESS_INSTALL_BINARY=0
 COPY package.json package-lock.json* ./
 RUN npm ci
 
