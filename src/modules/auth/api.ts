@@ -106,6 +106,10 @@ export interface AuditLogPublic {
 export const authApi = {
   register: (payload: RegisterInput) =>
     apiClient.post<AuthResponse>("/auth/register", payload, { skipAuth: true }),
+  verifyEmailOtp: (email: string, code: string) =>
+    apiClient.post<UserPublic>("/auth/verify-email-otp", { email, code }, { skipAuth: true }),
+  resendEmailOtp: (email: string) =>
+    apiClient.post<{ message: string }>("/auth/resend-email-otp", { email }, { skipAuth: true }),
   login: (payload: LoginInput) =>
     apiClient.post<AuthResponse>("/auth/login", payload, { skipAuth: true }),
   mfaVerify: (mfa_token: string, code: string) =>

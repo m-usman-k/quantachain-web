@@ -49,6 +49,7 @@ export interface TokenPair {
 
 export interface AuthResponse {
   mfa_required: boolean;
+  verification_required?: boolean;
   mfa_token?: string | null;
   tokens?: TokenPair | null;
   user?: UserPublic | null;
