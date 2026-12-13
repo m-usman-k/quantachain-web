@@ -386,7 +386,15 @@ export default function WalletsPage() {
                     required
                     value={wdAddress}
                     onChange={(e) => setWdAddress(e.target.value)}
-                    placeholder={wdChain === "tron" ? "T…" : "0x…"}
+                    placeholder={
+                      wdChain === "bitcoin"
+                        ? "bc1q…"
+                        : wdChain === "solana"
+                          ? "Solana address…"
+                          : wdChain === "tron"
+                            ? "T…"
+                            : "0x…"
+                    }
                     className="sp-input sp-mono mt-1 h-10 w-full px-3 text-xs"
                   />
                 </div>
