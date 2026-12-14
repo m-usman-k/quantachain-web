@@ -15,6 +15,7 @@ import {
   Radio,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Table2,
   Users,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const ADMIN_NAV = [
   { href: "/admin/models", label: "Models & Policies", Icon: Cpu },
   { href: "/admin/users", label: "Users", Icon: Users },
   { href: "/admin/audit", label: "Audit & Logs", Icon: FileSearch },
+  { href: "/admin/env", label: "Environment (.env)", Icon: SlidersHorizontal },
   { href: "/admin/tests", label: "Test Runner", Icon: FlaskConical },
 ];
 

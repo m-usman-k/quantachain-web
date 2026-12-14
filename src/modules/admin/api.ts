@@ -237,6 +237,25 @@ export interface AdminGlobalSearchOut {
   groups: AdminSearchGroup[];
 }
 
+export interface EnvVarOut {
+  key: string;
+  category: string;
+  value: string;
+  is_secret: boolean;
+  is_set: boolean;
+  source: "env" | "default";
+}
+
+export interface AdminEnvOut {
+  environment: string;
+  total: number;
+  overridden_count: number;
+  secrets_configured: number;
+  secrets_total: number;
+  categories: string[];
+  items: EnvVarOut[];
+}
+
 export interface TestCaseOut {
   nodeid: string;
   module: string;
@@ -403,5 +422,13 @@ export const adminApi = {
     if (category && category !== "all") sp.set("category", category);
     sp.set("limit_per_group", String(limitPerGroup));
     return apiClient.get<AdminGlobalSearchOut>(`/admin/search?${sp.toString()}`);
+  },
+  envVars: (params: { revealSecrets?: boolean; q?: string; category?: string } = {}) => {
+    const sp = new URLSearchParams();
+    if (params.revealSecrets) sp.set("reveal_secrets", "true");
+    if (params.q) sp.set("q", params.q);
+    if (params.category && params.category !== "all") sp.set("category", params.category);
+    const qs = sp.toString();
+    return apiClient.get<AdminEnvOut>(qs ? `/admin/env?${qs}` : "/admin/env");
   },
 };

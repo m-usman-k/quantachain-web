@@ -17,6 +17,7 @@ const QUICK_PAGES = [
   { href: "/admin/models", title: "Models & Policies", subtitle: "Toggle LSTM/ensemble predictors and parameter overrides", badge: "PAGE" },
   { href: "/admin/users", title: "Users", subtitle: "Search accounts, roles, MFA reset, revoke sessions & delete", badge: "PAGE" },
   { href: "/admin/audit", title: "Audit & Logs", subtitle: "Tamper-evident hash-chained audit logs & server logs", badge: "PAGE" },
+  { href: "/admin/env", title: "Environment (.env)", subtitle: "Active .env & runtime configuration variables", badge: "PAGE" },
   { href: "/admin/tests", title: "Test Runner", subtitle: "555+ automated tests across Pytest, Vitest, Playwright, Selenium, Cypress", badge: "PAGE" },
 ];
 
