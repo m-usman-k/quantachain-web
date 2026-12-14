@@ -9,7 +9,7 @@ import { formatUtcDate } from "@/lib/format";
 
 interface PendingUserAction {
   user: UserAdminOut;
-  type: "role" | "active";
+  type: "role" | "active" | "delete";
 }
 
 export default function AdminUsersPage() {
@@ -37,8 +37,10 @@ export default function AdminUsersPage() {
     const { user, type } = pendingAction;
     if (type === "role") {
       await adminApi.updateUser(user.id, { role: user.role === "admin" ? "user" : "admin" });
-    } else {
+    } else if (type === "active") {
       await adminApi.updateUser(user.id, { is_active: !user.is_active });
+    } else {
+      await adminApi.deleteUser(user.id);
     }
     setPendingAction(null);
     await load();
@@ -114,6 +116,15 @@ export default function AdminUsersPage() {
                               Reset MFA
                             </button>
                           )}
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            title={isSelf ? "Cannot delete your own account" : undefined}
+                            onClick={() => setPendingAction({ user: u, type: "delete" })}
+                            className="rounded border border-[var(--danger)]/50 px-2 py-1 text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-40"
+                          >
+                            Delete
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -128,13 +139,19 @@ export default function AdminUsersPage() {
       <ConfirmDialog
         open={Boolean(pendingAction)}
         title={
-          pendingAction?.type === "role"
-            ? `Change role for ${pendingAction.user.email}?`
-            : `${pendingAction?.user.is_active ? "Suspend" : "Activate"} ${pendingAction?.user.email}?`
+          pendingAction?.type === "delete"
+            ? `Delete ${pendingAction.user.email}?`
+            : pendingAction?.type === "role"
+              ? `Change role for ${pendingAction.user.email}?`
+              : `${pendingAction?.user.is_active ? "Suspend" : "Activate"} ${pendingAction?.user.email}?`
         }
-        description="Access changes are audited and revoke affected sessions."
-        confirmLabel="Confirm Change"
-        danger={pendingAction?.user.is_active && pendingAction?.type === "active"}
+        description={
+          pendingAction?.type === "delete"
+            ? "This permanently deletes the user account, revokes all active sessions, and cannot be undone."
+            : "Access changes are audited and revoke affected sessions."
+        }
+        confirmLabel={pendingAction?.type === "delete" ? "Delete User" : "Confirm Change"}
+        danger={pendingAction?.type === "delete" || (pendingAction?.user.is_active && pendingAction?.type === "active")}
         onConfirm={() => void confirmAction()}
         onCancel={() => setPendingAction(null)}
       />

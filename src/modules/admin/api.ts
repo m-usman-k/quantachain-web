@@ -281,6 +281,8 @@ export const adminApi = {
     apiClient.post<Record<string, number>>(`/admin/users/${encodeURIComponent(userId)}/revoke-sessions`),
   resetUserMfa: (userId: string) =>
     apiClient.post<UserAdminOut>(`/admin/users/${encodeURIComponent(userId)}/reset-mfa`),
+  deleteUser: (userId: string) =>
+    apiClient.delete<void>(`/admin/users/${encodeURIComponent(userId)}`),
   auditLogs: (limit = 50, offset = 0) =>
     apiClient.get<Page<AuditLogAdminOut>>(`/admin/audit-logs?limit=${limit}&offset=${offset}`),
   verifyAudit: () => apiClient.get<{ valid: boolean; checked: number; message?: string }>("/admin/audit-logs/verify"),
