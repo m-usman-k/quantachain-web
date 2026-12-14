@@ -360,7 +360,7 @@ export default function TradingPage() {
                   klineWsStatus === "live" ? "bg-[var(--accent-primary)]" : "bg-[var(--warning)]"
                 }`}
               />
-              {klineWsStatus === "live" ? "Binance Live" : "Connecting"}
+              {klineWsStatus === "live" ? "Live" : "Connecting"}
             </span>
           </div>
 

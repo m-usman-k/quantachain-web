@@ -217,7 +217,7 @@ export default function MarketsPage() {
 
             <div className="tabular-nums">
               <div className="sp-mono text-xl font-bold text-[var(--accent-text)]">{formatCurrency(displayPrice)}</div>
-              <div className="sp-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Binance Spot · Browser Direct</div>
+              <div className="sp-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Live Spot Market</div>
             </div>
 
             <div className="sp-mono hidden gap-5 text-xs tabular-nums md:flex">
@@ -248,7 +248,7 @@ export default function MarketsPage() {
 
           <StatusPill
             status={isLive && !stale ? "live" : klineWsStatus === "connecting" ? "connecting" : "stale"}
-            label={isLive && !stale ? "Binance Live" : klineWsStatus === "connecting" ? "Connecting" : "Reconnecting"}
+            label={isLive && !stale ? "Live" : klineWsStatus === "connecting" ? "Connecting" : "Reconnecting"}
           />
         </div>
 

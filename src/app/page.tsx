@@ -275,7 +275,7 @@ export default function HomePage() {
                       binanceWsStatus === "live" ? "bg-[var(--accent-primary)] animate-pulse" : "bg-[var(--text-muted)]"
                     }`}
                   />
-                  {binanceWsStatus === "live" ? "Binance WS" : "Connecting"}
+                  {binanceWsStatus === "live" ? "Live" : "Connecting"}
                 </span>
               </div>
 
@@ -355,7 +355,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
               <div>
-                <div className="sp-kicker">Live Binance Feed</div>
+                <div className="sp-kicker">Live Market Feed</div>
                 <h2 className="font-display mt-1 text-2xl font-bold text-[var(--text-primary)]">
                   Today&apos;s Crypto Prices
                 </h2>

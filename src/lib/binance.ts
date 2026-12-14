@@ -195,7 +195,7 @@ export async function fetchBinanceDepth(symbol: string, limit = 20): Promise<Mar
   const raw = await fetchBinanceJson<RawDepthResponse>(
     `/depth?symbol=${encodeURIComponent(pair)}&limit=${limit}`
   );
-  return buildDepth(symbol, raw.bids, raw.asks, "Binance Direct");
+  return buildDepth(symbol, raw.bids, raw.asks, "Live Order Book");
 }
 
 interface RawTradeRow {
@@ -569,7 +569,7 @@ export function useBinanceDepth(symbol: string, levels: 5 | 10 | 20 = 20) {
         try {
           const msg = JSON.parse(ev.data) as WsDepthPayload;
           if (!msg.bids || !msg.asks) return;
-          latestRef.current = buildDepth(baseSymbol, msg.bids, msg.asks, "Binance WS");
+          latestRef.current = buildDepth(baseSymbol, msg.bids, msg.asks, "Live Stream");
         } catch {
           // ignore malformed frames
         }
