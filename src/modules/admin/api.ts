@@ -208,6 +208,35 @@ export interface LiveFeedResponse {
   generated_at: string;
 }
 
+export interface AdminSearchHit {
+  id: string;
+  category: string;
+  collection: string | null;
+  title: string;
+  subtitle: string | null;
+  badge: string | null;
+  matched_field: string | null;
+  snippet: string | null;
+  href: string;
+  timestamp: string | null;
+  raw: Record<string, unknown>;
+}
+
+export interface AdminSearchGroup {
+  key: string;
+  label: string;
+  count: number;
+  href: string;
+  items: AdminSearchHit[];
+}
+
+export interface AdminGlobalSearchOut {
+  query: string;
+  total_matches: number;
+  took_ms: number;
+  groups: AdminSearchGroup[];
+}
+
 export interface TestCaseOut {
   nodeid: string;
   module: string;
@@ -368,4 +397,11 @@ export const adminApi = {
     apiClient.post<TestRunDetail>("/admin/tests/run", payload),
   testRuns: (limit = 25) => apiClient.get<TestRunSummary[]>(`/admin/tests/runs?limit=${limit}`),
   getTestRun: (runId: string) => apiClient.get<TestRunDetail>(`/admin/tests/runs/${encodeURIComponent(runId)}`),
+  globalSearch: (q: string, category?: string, limitPerGroup = 10) => {
+    const sp = new URLSearchParams();
+    sp.set("q", q);
+    if (category && category !== "all") sp.set("category", category);
+    sp.set("limit_per_group", String(limitPerGroup));
+    return apiClient.get<AdminGlobalSearchOut>(`/admin/search?${sp.toString()}`);
+  },
 };

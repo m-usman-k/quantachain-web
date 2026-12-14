@@ -27,6 +27,15 @@ export default function AdminDatasetExplorerPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [inspectRow, setInspectRow] = useState<Record<string, unknown> | null>(null);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const colParam = sp.get("collection");
+    const qParam = sp.get("q");
+    if (colParam) setSelectedCol(colParam);
+    if (qParam) setQ(qParam);
+  }, []);
+
   const loadCollections = useCallback(async () => {
     setLoadingCols(true);
     try {

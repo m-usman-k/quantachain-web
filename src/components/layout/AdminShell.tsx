@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   FlaskConical,
   Lock,
   Radio,
+  Search,
   ShieldCheck,
   Table2,
   Users,
@@ -20,9 +21,11 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { Card, DataState } from "@/components/ui/Primitives";
 import { QuantaChainMark } from "@/components/brand/QuantaChainLogo";
+import { AdminGlobalSearchModal } from "@/components/admin/AdminGlobalSearchModal";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Health", Icon: Activity },
+  { href: "/admin/search", label: "Search Everything", Icon: Search },
   { href: "/admin/sources", label: "Sources & Jobs", Icon: Database },
   { href: "/admin/feeds", label: "Live Feeds", Icon: Radio },
   { href: "/admin/dataset", label: "Dataset Explorer", Icon: Table2 },
@@ -45,6 +48,18 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const { user, loading, isAdmin } = useAuth();
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   if (loading) {
     return (
@@ -122,12 +137,28 @@ export function AdminShell({
       </aside>
 
       <div className="min-w-0 flex-1 p-5 sm:p-8">
-        <header className="mb-6 border-b border-[var(--border-subtle)] pb-4">
-          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">{title}</h1>
-          {subtitle && <p className="sp-mono mt-1 text-xs text-[var(--text-muted)]">{subtitle}</p>}
+        <header className="mb-6 flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">{title}</h1>
+            {subtitle && <p className="sp-mono mt-1 text-xs text-[var(--text-muted)]">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/60 hover:text-[var(--text-primary)] sm:w-80"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+              <span className="truncate">Search users, wallets, orders, logs, DB…</span>
+            </span>
+            <kbd className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-base)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+              Ctrl K
+            </kbd>
+          </button>
         </header>
         {children}
       </div>
+      <AdminGlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }
