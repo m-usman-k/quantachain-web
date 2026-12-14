@@ -2,13 +2,29 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Loader2, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Check,
+  Coins,
+  Copy,
+  ExternalLink,
+  Loader2,
+  QrCode,
+  RefreshCw,
+  Send,
+  ShieldAlert,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge, Card, DataState } from "@/components/ui/Primitives";
 import { useAuth } from "@/lib/auth-context";
 import { walletsApi, type WalletNetwork, type WalletOut, type WalletTransactionOut, type WithdrawalOut } from "@/modules/wallets/api";
+import { tradingApi, type PortfolioOut } from "@/modules/trading/api";
+import { marketApi, type AssetRow } from "@/modules/market/api";
 import { ApiError } from "@/lib/api-client";
-import { formatNumber, formatUtcDate } from "@/lib/format";
+import { formatCurrency, formatNumber, formatUtcDate } from "@/lib/format";
 
 type Tab = "wallets" | "activity" | "withdrawals";
 
@@ -24,14 +40,48 @@ const STATUS_TONE: Record<string, "neutral" | "success" | "warning" | "danger" |
   reversed: "danger",
 };
 
+const ASSET_ACCENT: Record<string, { bg: string; text: string; border: string }> = {
+  BTC: { bg: "bg-amber-500/15", text: "text-amber-400", border: "border-amber-500/30" },
+  ETH: { bg: "bg-indigo-500/15", text: "text-indigo-400", border: "border-indigo-500/30" },
+  BNB: { bg: "bg-yellow-500/15", text: "text-yellow-400", border: "border-yellow-500/30" },
+  SOL: { bg: "bg-violet-500/15", text: "text-violet-400", border: "border-violet-500/30" },
+  USDT: { bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30" },
+  USDC: { bg: "bg-sky-500/15", text: "text-sky-400", border: "border-sky-500/30" },
+  TRX: { bg: "bg-rose-500/15", text: "text-rose-400", border: "border-rose-500/30" },
+};
+
+const EXPLORER_TX_BASE: Record<string, string> = {
+  bitcoin: "https://mempool.space/tx/",
+  ethereum: "https://etherscan.io/tx/",
+  bsc: "https://bscscan.com/tx/",
+  solana: "https://solscan.io/tx/",
+  tron: "https://tronscan.org/#/transaction/",
+};
+
+function assetStyle(symbol: string) {
+  return (
+    ASSET_ACCENT[symbol.toUpperCase()] ?? {
+      bg: "bg-[var(--accent-soft)]",
+      text: "text-[var(--accent-text)]",
+      border: "border-[var(--border-subtle)]",
+    }
+  );
+}
+
 export default function WalletsPage() {
   const { user } = useAuth();
   const kycApproved = user?.kyc_status === "approved";
+
   const [wallets, setWallets] = useState<WalletOut[]>([]);
   const [networks, setNetworks] = useState<WalletNetwork[]>([]);
   const [transactions, setTransactions] = useState<WalletTransactionOut[]>([]);
   const [withdrawals, setWithdrawals] = useState<WithdrawalOut[]>([]);
+  const [livePortfolio, setLivePortfolio] = useState<PortfolioOut | null>(null);
+  const [marketAssets, setMarketAssets] = useState<AssetRow[]>([]);
+
   const [tab, setTab] = useState<Tab>("wallets");
+  const [chainFilter, setChainFilter] = useState<string>("all");
+  const [hideZero, setHideZero] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [disabled, setDisabled] = useState(false);
@@ -41,8 +91,8 @@ export default function WalletsPage() {
   const [receiveLoading, setReceiveLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const [wdChain, setWdChain] = useState("ethereum");
-  const [wdAsset, setWdAsset] = useState("USDT");
+  const [wdChain, setWdChain] = useState("bitcoin");
+  const [wdAsset, setWdAsset] = useState("BTC");
   const [wdAmount, setWdAmount] = useState("");
   const [wdAddress, setWdAddress] = useState("");
   const [wdSubmitting, setWdSubmitting] = useState(false);
@@ -53,16 +103,20 @@ export default function WalletsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [w, n, tx, wds] = await Promise.all([
+      const [w, n, tx, wds, port, assets] = await Promise.all([
         walletsApi.list(),
         walletsApi.networks().catch(() => []),
         walletsApi.transactions(30, 0),
         walletsApi.listWithdrawals(30, 0),
+        tradingApi.portfolio("live").catch(() => null),
+        marketApi.assets("hot", 50).catch(() => []),
       ]);
       setWallets(w);
       setNetworks(n);
       setTransactions(tx.items);
       setWithdrawals(wds.items);
+      setLivePortfolio(port);
+      setMarketAssets(assets);
       setDisabled(false);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 501 || err.status === 503)) {
@@ -79,19 +133,56 @@ export default function WalletsPage() {
     void load();
   }, [load]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, WalletOut[]>();
-    for (const w of wallets) {
-      const rows = map.get(w.chain) ?? [];
-      rows.push(w);
-      map.set(w.chain, rows);
+  const priceMap = useMemo(() => {
+    const map: Record<string, number> = { USDT: 1, USDC: 1 };
+    for (const a of marketAssets) {
+      if (a.price != null && a.price > 0) {
+        map[a.symbol.toUpperCase()] = a.price;
+      }
     }
-    return Array.from(map.entries());
+    return map;
+  }, [marketAssets]);
+
+  const onChainUsd = useMemo(() => {
+    let total = 0;
+    for (const w of wallets) {
+      const px = priceMap[w.asset.toUpperCase()] ?? 0;
+      total += w.total * px;
+    }
+    return total;
+  }, [wallets, priceMap]);
+
+  const spotPositions = useMemo(
+    () => (livePortfolio?.positions ?? []).filter((p) => p.quantity > 0),
+    [livePortfolio]
+  );
+
+  const spotHoldingsUsd = useMemo(
+    () => spotPositions.reduce((sum, p) => sum + (p.market_value || 0), 0),
+    [spotPositions]
+  );
+
+  const totalPortfolioUsd = onChainUsd + spotHoldingsUsd;
+
+  const chainOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const w of wallets) {
+      if (!seen.has(w.chain)) seen.set(w.chain, w.chain_name);
+    }
+    return Array.from(seen.entries()).map(([key, name]) => ({ key, name }));
   }, [wallets]);
 
-  const selectedNetwork = useMemo(() => networks.find((n) => n.key === wdChain), [networks, wdChain]);
+  const filteredWallets = useMemo(() => {
+    return wallets.filter((w) => {
+      if (chainFilter !== "all" && w.chain !== chainFilter) return false;
+      if (hideZero && w.total <= 0) return false;
+      return true;
+    });
+  }, [wallets, chainFilter, hideZero]);
 
+  const selectedNetwork = useMemo(() => networks.find((n) => n.key === wdChain), [networks, wdChain]);
   const funded = wallets.filter((w) => w.total > 0);
+  const pendingWdCount = withdrawals.filter((w) => w.status === "pending" || w.status === "approved").length;
 
   const openReceive = async (chain: string) => {
     setReceiveChain(chain);
@@ -106,6 +197,13 @@ export default function WalletsPage() {
     } finally {
       setReceiveLoading(false);
     }
+  };
+
+  const openWithdrawFor = (chain: string, asset: string) => {
+    setWdChain(chain);
+    setWdAsset(asset);
+    setWdError(null);
+    setTab("withdrawals");
   };
 
   const copyAddress = async () => {
@@ -173,18 +271,72 @@ export default function WalletsPage() {
 
   return (
     <AppShell title="Wallet">
-      <div className="space-y-4">
-        <div className="sp-card flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
-          <div className="flex items-center gap-2.5">
-            <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span className="text-[var(--text-secondary)]">
-              Your custodial multi-chain wallets. Deposit to any address below to fund trading, and withdraw to any
-              external address.
-            </span>
+      <div className="space-y-5">
+        {/* Hero Portfolio Summary */}
+        <div className="sp-card relative overflow-hidden p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Total Custodial &amp; Spot Value</span>
+              </div>
+              <div className="sp-mono mt-1.5 text-3xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                {formatCurrency(totalPortfolioUsd)}
+              </div>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Deposit crypto on any network below, trade spot pairs with your USDT balance, or withdraw externally.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/trading"
+                className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+              >
+                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Trade Spot
+              </Link>
+              <button
+                type="button"
+                onClick={() => setTab("withdrawals")}
+                className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" /> Withdraw
+              </button>
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" /> Refresh
+              </button>
+            </div>
           </div>
-          <button type="button" onClick={() => void load()} className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs">
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh
-          </button>
+
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
+              <div className="text-[11px] text-[var(--text-muted)]">On-Chain Balances</div>
+              <div className="sp-mono mt-1 text-base font-semibold text-[var(--text-primary)] tabular-nums">
+                {formatCurrency(onChainUsd)}
+              </div>
+            </div>
+            <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
+              <div className="text-[11px] text-[var(--text-muted)]">Spot Trade Holdings</div>
+              <div className="sp-mono mt-1 text-base font-semibold text-[var(--accent-text)] tabular-nums">
+                {formatCurrency(spotHoldingsUsd)}
+              </div>
+            </div>
+            <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
+              <div className="text-[11px] text-[var(--text-muted)]">Active Networks</div>
+              <div className="sp-mono mt-1 text-base font-semibold text-[var(--text-primary)]">
+                {chainOptions.length || networks.length} chains
+              </div>
+            </div>
+            <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
+              <div className="text-[11px] text-[var(--text-muted)]">Pending Withdrawals</div>
+              <div className="sp-mono mt-1 text-base font-semibold text-[var(--text-primary)]">
+                {pendingWdCount}
+              </div>
+            </div>
+          </div>
         </div>
 
         {feedback && (
@@ -198,114 +350,279 @@ export default function WalletsPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 text-xs">
-          {(
-            [
-              { id: "wallets", label: `Wallets (${funded.length} funded)` },
-              { id: "activity", label: `Activity (${transactions.length})` },
-              { id: "withdrawals", label: `Withdrawals (${withdrawals.length})` },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`rounded-[10px] px-3 py-1.5 font-semibold transition-colors ${
-                tab === t.id
-                  ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2 text-xs">
+            {(
+              [
+                { id: "wallets", label: `Wallets (${funded.length + spotPositions.length} funded)` },
+                { id: "activity", label: `Activity (${transactions.length})` },
+                { id: "withdrawals", label: `Withdrawals (${withdrawals.length})` },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`rounded-[10px] px-3.5 py-2 font-semibold transition-colors ${
+                  tab === t.id
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
           <DataState state="loading" title="Loading wallets…" />
         ) : tab === "wallets" ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {grouped.map(([chain, rows]) => (
-              <Card
-                key={chain}
-                title={rows[0]?.chain_name ?? chain}
-                subtitle={`Network · ${chain}`}
-                action={
+          <div className="space-y-6">
+            {/* Live Spot Holdings from Trading */}
+            {spotPositions.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                      Spot Trading Holdings
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Assets purchased on the live spot market using your custodial USDT balance. Sell back to USDT anytime in Trading.
+                    </p>
+                  </div>
+                  <Link href="/trading" className="text-xs font-medium text-[var(--accent-text)] hover:underline">
+                    Manage in Trading →
+                  </Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {spotPositions.map((pos) => {
+                    const coin = pos.symbol.replace(/USDT$/i, "");
+                    const st = assetStyle(coin);
+                    const pnlPos = pos.unrealized_pnl >= 0;
+                    return (
+                      <div
+                        key={pos.symbol}
+                        className="sp-card flex flex-col justify-between p-4 transition-colors hover:border-[var(--accent-primary)]/40"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold ${st.bg} ${st.text} ${st.border}`}>
+                              {coin.slice(0, 4)}
+                            </div>
+                            <div>
+                              <div className="font-semibold text-sm text-[var(--text-primary)]">{coin}</div>
+                              <div className="text-[11px] text-[var(--text-muted)]">Spot Position</div>
+                            </div>
+                          </div>
+                          <Badge tone={pnlPos ? "success" : "danger"}>
+                            {pnlPos ? "+" : ""}
+                            {formatCurrency(pos.unrealized_pnl)}
+                          </Badge>
+                        </div>
+
+                        <div className="mt-4">
+                          <div className="sp-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                            {formatNumber(pos.quantity, 8)} {coin}
+                          </div>
+                          <div className="sp-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                            ≈ {formatCurrency(pos.market_value)}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-[11px] text-[var(--text-muted)]">
+                          <span>Avg Entry: {formatCurrency(pos.avg_entry_price)}</span>
+                          <Link
+                            href="/trading"
+                            className="font-semibold text-[var(--accent-text)] hover:underline"
+                          >
+                            Trade / Sell
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Multi-Chain Custodial Wallet Cards */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => void openReceive(chain)}
-                    className="sp-btn-secondary h-8 px-3 text-[11px]"
+                    onClick={() => setChainFilter("all")}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      chainFilter === "all"
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                        : "bg-[var(--bg-rail)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
                   >
-                    Receive
+                    All Networks
                   </button>
-                }
-              >
-                <table className="w-full text-left text-xs">
-                  <thead className="sp-mono border-b border-[var(--border-subtle)] text-[10px] uppercase text-[var(--text-muted)]">
-                    <tr>
-                      <th className="py-2 pr-3">Asset</th>
-                      <th className="py-2 pr-3">Available</th>
-                      <th className="py-2 pr-3">Locked</th>
-                      <th className="py-2">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="sp-mono divide-y divide-[var(--border-subtle)] tabular-nums">
-                    {rows.map((w) => (
-                      <tr key={`${w.chain}-${w.asset}`}>
-                        <td className="py-2.5 pr-3 font-semibold">{w.asset}</td>
-                        <td className="py-2.5 pr-3">{formatNumber(w.available, 6)}</td>
-                        <td className="py-2.5 pr-3 text-[var(--text-muted)]">{formatNumber(w.locked, 6)}</td>
-                        <td className="py-2.5">{formatNumber(w.total, 6)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
-            ))}
+                  {chainOptions.map((ch) => (
+                    <button
+                      key={ch.key}
+                      type="button"
+                      onClick={() => setChainFilter(ch.key)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                        chainFilter === ch.key
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                          : "bg-[var(--bg-rail)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {ch.name}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={hideZero}
+                    onChange={(e) => setHideZero(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
+                  />
+                  Hide zero balances
+                </label>
+              </div>
+
+              {filteredWallets.length === 0 ? (
+                <DataState state="empty" title="No matching wallets" message="Clear the zero-balance filter or switch network." />
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredWallets.map((w) => {
+                    const st = assetStyle(w.asset);
+                    const px = priceMap[w.asset.toUpperCase()] ?? 0;
+                    const usdVal = w.total * px;
+                    return (
+                      <div
+                        key={`${w.chain}-${w.asset}`}
+                        className={`sp-card flex flex-col justify-between p-4 transition-colors ${
+                          w.total > 0 ? "border-[var(--accent-primary)]/30" : "hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold ${st.bg} ${st.text} ${st.border}`}>
+                              {w.asset.slice(0, 4)}
+                            </div>
+                            <div>
+                              <div className="font-semibold text-sm text-[var(--text-primary)]">{w.asset}</div>
+                              <div className="text-[11px] text-[var(--text-muted)]">{w.chain_name}</div>
+                            </div>
+                          </div>
+                          <Badge tone={w.total > 0 ? "success" : "neutral"}>{w.chain.toUpperCase()}</Badge>
+                        </div>
+
+                        <div className="mt-4">
+                          <div className="sp-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                            {formatNumber(w.total, 6)} <span className="text-xs font-normal text-[var(--text-muted)]">{w.asset}</span>
+                          </div>
+                          <div className="sp-mono mt-0.5 text-xs text-[var(--text-muted)] tabular-nums">
+                            {px > 0 ? `≈ ${formatCurrency(usdVal)}` : "—"}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 rounded-[10px] bg-[var(--bg-rail)] px-3 py-2 text-[11px]">
+                          <div>
+                            <span className="text-[var(--text-muted)]">Available: </span>
+                            <span className="sp-mono font-medium text-[var(--text-primary)]">{formatNumber(w.available, 4)}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[var(--text-muted)]">Locked: </span>
+                            <span className="sp-mono font-medium text-[var(--text-secondary)]">{formatNumber(w.locked, 4)}</span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void openReceive(w.chain)}
+                            className="sp-btn-secondary inline-flex h-8 items-center justify-center gap-1.5 text-xs"
+                          >
+                            <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> Receive
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openWithdrawFor(w.chain, w.asset)}
+                            className="sp-btn-secondary inline-flex h-8 items-center justify-center gap-1.5 text-xs"
+                          >
+                            <Send className="h-3.5 w-3.5" aria-hidden="true" /> Withdraw
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         ) : tab === "activity" ? (
-          <Card title="Wallet activity" subtitle="Deposits, withdrawals and trade settlements">
+          <Card title="Wallet Activity" subtitle="On-chain deposits, withdrawals, and live trade settlements">
             {transactions.length === 0 ? (
               <DataState state="empty" title="No wallet activity yet" />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="sp-mono border-b border-[var(--border-subtle)] text-[10px] uppercase text-[var(--text-muted)]">
-                    <tr>
-                      <th className="py-2 pr-3">When</th>
-                      <th className="py-2 pr-3">Type</th>
-                      <th className="py-2 pr-3">Asset</th>
-                      <th className="py-2 pr-3">Amount</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2">Tx</th>
-                    </tr>
-                  </thead>
-                  <tbody className="sp-mono divide-y divide-[var(--border-subtle)] tabular-nums">
-                    {transactions.map((tx) => (
-                      <tr key={tx.id}>
-                        <td className="py-2.5 pr-3 text-[var(--text-muted)]">{formatUtcDate(tx.created_at)}</td>
-                        <td className="py-2.5 pr-3 capitalize">
-                          <span className={tx.direction === "credit" ? "text-[var(--accent-text)]" : "text-[var(--danger)]"}>
-                            {tx.direction === "credit" ? "+" : "−"}
-                          </span>{" "}
-                          {tx.type}
-                        </td>
-                        <td className="py-2.5 pr-3">{tx.asset}</td>
-                        <td className="py-2.5 pr-3">{formatNumber(tx.amount, 6)}</td>
-                        <td className="py-2.5 pr-3">
-                          <Badge tone={STATUS_TONE[tx.status] ?? "neutral"}>{tx.status}</Badge>
-                        </td>
-                        <td className="py-2.5">
-                          {tx.tx_hash ? (
-                            <span className="text-[var(--text-muted)]">{tx.tx_hash.slice(0, 10)}…</span>
-                          ) : (
-                            <span className="text-[var(--text-muted)]">-</span>
+              <div className="space-y-2.5">
+                {transactions.map((tx) => {
+                  const isCredit = tx.direction === "credit";
+                  const expBase = EXPLORER_TX_BASE[tx.chain.toLowerCase()];
+                  return (
+                    <div
+                      key={tx.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] px-4 py-3 text-xs"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                            isCredit
+                              ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                              : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                          }`}
+                        >
+                          {isCredit ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold capitalize text-[var(--text-primary)]">{tx.type}</span>
+                            <Badge tone="neutral">{tx.chain.toUpperCase()}</Badge>
+                            <Badge tone={STATUS_TONE[tx.status] ?? "neutral"}>{tx.status}</Badge>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {formatUtcDate(tx.created_at)}
+                            {tx.note ? ` · ${tx.note}` : ""}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <div className={`sp-mono text-sm font-bold tabular-nums ${isCredit ? "text-[var(--accent-text)]" : "text-[var(--danger)]"}`}>
+                            {isCredit ? "+" : "−"}
+                            {formatNumber(tx.amount, 6)} {tx.asset}
+                          </div>
+                          {tx.tx_hash && (
+                            <div className="sp-mono text-[10px] text-[var(--text-muted)]">
+                              {tx.tx_hash.slice(0, 10)}…{tx.tx_hash.slice(-6)}
+                            </div>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </div>
+                        {tx.tx_hash && expBase && (
+                          <a
+                            href={`${expBase}${tx.tx_hash}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label="View transaction on block explorer"
+                            className="sp-btn-secondary inline-flex h-8 w-8 items-center justify-center rounded-[8px]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </Card>
@@ -449,9 +766,12 @@ export default function WalletsPage() {
       {receiveChain && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="sp-card w-full max-w-md p-6">
-            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              Receive on {grouped.find(([c]) => c === receiveChain)?.[1][0]?.chain_name ?? receiveChain}
-            </h2>
+            <div className="flex items-center gap-2">
+              <Coins className="h-5 w-5 text-[var(--accent-text)]" />
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                Receive on {chainOptions.find((c) => c.key === receiveChain)?.name ?? receiveChain}
+              </h2>
+            </div>
             <p className="sp-mono mt-1 text-[11px] text-[var(--text-muted)]">
               This address receives the network&apos;s native coin and any listed token (e.g. USDT).
             </p>
