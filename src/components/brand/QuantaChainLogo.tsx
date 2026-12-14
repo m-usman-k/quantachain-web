@@ -90,7 +90,7 @@ export function QuantaChainLogo({
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <QuantaChainMark size={size} className="shrink-0" />
       {showWordmark && (
-        <span className="sp-logo text-lg text-[var(--text-primary)]">quantachain</span>
+        <span className="sp-logo text-lg text-[var(--text-primary)]">QuantaChain</span>
       )}
     </span>
   );
