@@ -163,6 +163,9 @@ export default function WalletsPage() {
   );
 
   const totalPortfolioUsd = onChainUsd + spotHoldingsUsd;
+  const totalUnrealizedPnl = livePortfolio?.unrealized_pnl ?? 0;
+  const totalUnrealizedPnlPct = livePortfolio?.unrealized_pnl_pct ?? null;
+  const totalRealizedPnl = livePortfolio?.realized_pnl ?? 0;
 
   const chainOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -280,8 +283,17 @@ export default function WalletsPage() {
                 <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                 <span>Total Custodial &amp; Spot Value</span>
               </div>
-              <div className="sp-mono mt-1.5 text-3xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
-                {formatCurrency(totalPortfolioUsd)}
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <div className="sp-mono text-3xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                  {formatCurrency(totalPortfolioUsd)}
+                </div>
+                {spotPositions.length > 0 && (
+                  <Badge tone={totalUnrealizedPnl >= 0 ? "success" : "danger"}>
+                    PnL: {totalUnrealizedPnl >= 0 ? "+" : ""}
+                    {formatCurrency(totalUnrealizedPnl)}
+                    {totalUnrealizedPnlPct != null ? ` (${totalUnrealizedPnlPct >= 0 ? "+" : ""}${formatNumber(totalUnrealizedPnlPct, 2)}%)` : ""}
+                  </Badge>
+                )}
               </div>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 Deposit crypto on any network below, trade spot pairs with your USDT balance, or withdraw externally.
@@ -325,15 +337,20 @@ export default function WalletsPage() {
               </div>
             </div>
             <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
-              <div className="text-[11px] text-[var(--text-muted)]">Active Networks</div>
-              <div className="sp-mono mt-1 text-base font-semibold text-[var(--text-primary)]">
-                {chainOptions.length || networks.length} chains
+              <div className="text-[11px] text-[var(--text-muted)]">Spot PnL (Unrealized)</div>
+              <div className={`sp-mono mt-1 text-base font-semibold tabular-nums ${totalUnrealizedPnl >= 0 ? "text-[var(--accent-text)]" : "text-[var(--danger)]"}`}>
+                {totalUnrealizedPnl >= 0 ? "+" : ""}
+                {formatCurrency(totalUnrealizedPnl)}
+                {totalUnrealizedPnlPct != null ? ` (${totalUnrealizedPnlPct >= 0 ? "+" : ""}${formatNumber(totalUnrealizedPnlPct, 2)}%)` : ""}
+              </div>
+              <div className="sp-mono mt-0.5 text-[10px] text-[var(--text-muted)]">
+                Realized: {totalRealizedPnl >= 0 ? "+" : ""}{formatCurrency(totalRealizedPnl)}
               </div>
             </div>
             <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3">
-              <div className="text-[11px] text-[var(--text-muted)]">Pending Withdrawals</div>
+              <div className="text-[11px] text-[var(--text-muted)]">Networks &amp; Withdrawals</div>
               <div className="sp-mono mt-1 text-base font-semibold text-[var(--text-primary)]">
-                {pendingWdCount}
+                {chainOptions.length || networks.length} chains · {pendingWdCount} pending
               </div>
             </div>
           </div>
@@ -419,6 +436,7 @@ export default function WalletsPage() {
                           <Badge tone={pnlPos ? "success" : "danger"}>
                             {pnlPos ? "+" : ""}
                             {formatCurrency(pos.unrealized_pnl)}
+                            {pos.unrealized_pnl_pct != null ? ` (${pos.unrealized_pnl_pct >= 0 ? "+" : ""}${formatNumber(pos.unrealized_pnl_pct, 2)}%)` : ""}
                           </Badge>
                         </div>
 
@@ -431,8 +449,33 @@ export default function WalletsPage() {
                           </div>
                         </div>
 
+                        <div className="mt-3 grid grid-cols-2 gap-2 rounded-[10px] bg-[var(--bg-rail)] px-3 py-2 text-[11px]">
+                          <div>
+                            <div className="text-[var(--text-muted)]">Avg Entry</div>
+                            <div className="sp-mono font-medium text-[var(--text-primary)]">{formatCurrency(pos.avg_entry_price)}</div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[var(--text-muted)]">Mark Price</div>
+                            <div className="sp-mono font-medium text-[var(--text-primary)]">
+                              {pos.current_price != null ? formatCurrency(pos.current_price) : "—"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[var(--text-muted)]">Unrealized PnL</div>
+                            <div className={`sp-mono font-semibold ${pnlPos ? "text-[var(--accent-text)]" : "text-[var(--danger)]"}`}>
+                              {pnlPos ? "+" : ""}{formatCurrency(pos.unrealized_pnl)}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[var(--text-muted)]">Realized PnL</div>
+                            <div className="sp-mono font-medium text-[var(--text-secondary)]">
+                              {pos.realized_pnl >= 0 ? "+" : ""}{formatCurrency(pos.realized_pnl)}
+                            </div>
+                          </div>
+                        </div>
+
                         <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-[11px] text-[var(--text-muted)]">
-                          <span>Avg Entry: {formatCurrency(pos.avg_entry_price)}</span>
+                          <span>Allocation: {formatNumber(pos.allocation_pct, 1)}%</span>
                           <Link
                             href="/trading"
                             className="font-semibold text-[var(--accent-text)] hover:underline"

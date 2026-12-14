@@ -6,7 +6,7 @@ export function formatCurrency(value: number | null | undefined, currency = "USD
     style: "currency",
     currency,
     minimumFractionDigits: decimals,
-    maximumFractionDigits: value < 1 && value > 0 ? 6 : decimals,
+    maximumFractionDigits: Math.abs(value) < 1 && value !== 0 ? 6 : decimals,
   }).format(value);
 }
 
