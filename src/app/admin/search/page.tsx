@@ -65,7 +65,7 @@ export default function AdminGlobalSearchPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search email, user ID, BTC/ETH/TRON/SOL address, tx hash, order, audit action, test name, or any DB field..."
+              placeholder="Search values, document keys (derivation_index), key:value (chain:tron), users, tx hashes, logs, tests, .env…"
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] py-2.5 pl-10 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
             />
             {query && (

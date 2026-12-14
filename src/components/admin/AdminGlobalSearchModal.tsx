@@ -109,7 +109,7 @@ export function AdminGlobalSearchModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search everything: users, KYC, addresses, tx hashes, orders, audit logs, tests, DB..."
+            placeholder="Search values, document keys (derivation_index), key:value (chain:tron), users, logs, .env…"
             className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           {loading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--accent)]" />}
