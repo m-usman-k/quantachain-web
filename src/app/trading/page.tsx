@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ShieldAlert, Wallet } from "lucide-react";
+import { RotateCcw, ShieldAlert, Wallet } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { Badge, Card, ConfirmDialog, DataState } from "@/components/ui/Primitives";
@@ -45,6 +45,7 @@ export default function TradingPage() {
   const kycStatus = user?.kyc_status ?? "not_submitted";
   const kycApproved = kycStatus === "approved";
   const [capabilities, setCapabilities] = useState<TradingCapabilities | null>(null);
+  const [tradeMode, setTradeMode] = useState<"live" | "paper">("live");
   const [portfolio, setPortfolio] = useState<PortfolioOut | null>(null);
   const [history, setHistory] = useState<PortfolioHistoryPoint[]>([]);
   const [orders, setOrders] = useState<OrderOut[]>([]);
@@ -61,6 +62,8 @@ export default function TradingPage() {
   const [limitPrice, setLimitPrice] = useState("");
   const [stopPrice, setStopPrice] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const [pendingClientOrderId, setPendingClientOrderId] = useState<string | null>(null);
   const [orderValidationError, setOrderValidationError] = useState<string | null>(null);
@@ -105,10 +108,10 @@ export default function TradingPage() {
     try {
       const [cap, pf, hist, ordPage, fillPage] = await Promise.all([
         tradingApi.mode().catch(() => null),
-        tradingApi.portfolio("live"),
-        tradingApi.portfolioHistory("live").catch(() => ({ points: [] })),
-        tradingApi.orders(20, 0, "live"),
-        tradingApi.fills(20, 0, "live"),
+        tradingApi.portfolio(tradeMode),
+        tradingApi.portfolioHistory(tradeMode).catch(() => ({ points: [] })),
+        tradingApi.orders(20, 0, tradeMode),
+        tradingApi.fills(20, 0, tradeMode),
       ]);
       setCapabilities(cap);
       setPortfolio(pf);
@@ -117,12 +120,12 @@ export default function TradingPage() {
       setFills(fillPage.items);
     } catch (err) {
       if (!silent) {
-        setError(err instanceof ApiError ? err : new ApiError("Sign in to access live spot trading."));
+        setError(err instanceof ApiError ? err : new ApiError("Sign in to access spot trading."));
       }
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [tradeMode]);
 
   useEffect(() => {
     void load(false);
@@ -207,7 +210,7 @@ export default function TradingPage() {
   };
 
   const handleOpenReview = () => {
-    if (!kycApproved) {
+    if (tradeMode === "live" && !kycApproved) {
       setOrderValidationError("Complete KYC verification in Settings before placing live orders.");
       return;
     }
@@ -243,10 +246,11 @@ export default function TradingPage() {
         quantity: Number(quantity),
         price: orderType === "limit" && limitPrice ? Number(limitPrice) : undefined,
         stop_price: orderType === "stop_loss" && stopPrice ? Number(stopPrice) : undefined,
-        mode: "live",
+        mode: tradeMode,
         client_order_id: clientOrderId,
       });
-      setFeedback(`Order ${res.status}: ${res.side.toUpperCase()} ${res.quantity} ${res.symbol} (wallet-funded)`);
+      const modeTag = tradeMode === "paper" ? "DEMO TRADING · virtual $100k account" : "wallet-funded";
+      setFeedback(`Order ${res.status}: ${res.side.toUpperCase()} ${res.quantity} ${res.symbol} (${modeTag})`);
       setPendingClientOrderId(null);
       setReviewOpen(false);
       await load(false);
@@ -257,11 +261,28 @@ export default function TradingPage() {
         setReviewOpen(false);
         await load(false);
       } else {
-        setFeedback(err instanceof ApiError ? err.message : "Live order submission failed.");
+        setFeedback(err instanceof ApiError ? err.message : "Order submission failed.");
         setReviewOpen(false);
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    setResetting(true);
+    setFeedback(null);
+    try {
+      const res = await tradingApi.resetPaper();
+      setPortfolio(res.portfolio);
+      setResetOpen(false);
+      setFeedback("Demo trading account reset to $100,000.00 virtual USDT.");
+      await load(false);
+    } catch (err) {
+      setFeedback(err instanceof ApiError ? err.message : "Failed to reset demo trading account.");
+      setResetOpen(false);
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -283,16 +304,16 @@ export default function TradingPage() {
   const bidPressurePct = totalBidVol + totalAskVol > 0 ? (totalBidVol / (totalBidVol + totalAskVol)) * 100 : 50;
 
   return (
-    <AppShell title="Live Spot Trading">
+    <AppShell title={tradeMode === "paper" ? "Demo Trading (Virtual $100k)" : "Live Spot Trading"}>
       <div className="space-y-4">
-        {!kycApproved && (
+        {tradeMode === "live" && !kycApproved && (
           <div className="sp-card flex flex-wrap items-center justify-between gap-3 border-[var(--warning)]/40 bg-[var(--warning)]/10 px-5 py-3 text-xs">
             <div className="flex items-center gap-2.5 text-[var(--text-primary)]">
               <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
               <span>
                 <strong>KYC Verification Required for Live Trading:</strong>{" "}
                 {kycStatus === "pending"
-                  ? "Your identity submission is pending admin review. Wallet-funded live orders remain locked until approved."
+                  ? "Your identity submission is pending admin review. Wallet-funded live orders remain locked until approved (or switch to Demo Trading below)."
                   : kycStatus === "rejected"
                   ? "Your previous KYC submission was rejected. Please resubmit updated documents to unlock live trading."
                   : "Submit your identity verification documents for admin review before placing wallet-funded live orders."}
@@ -304,21 +325,85 @@ export default function TradingPage() {
           </div>
         )}
 
-        {/* Wallet funding bar */}
-        <div role="note" className="sp-card flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
+        {/* Mode Switcher + Funding Bar */}
+        <div
+          role="note"
+          className={`sp-card flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs ${
+            tradeMode === "paper" ? "border-[var(--warning)]/50 bg-[var(--warning)]/10" : ""
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-3">
-            <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-text)]">
-              WALLET
-            </span>
-            <span className="sp-mono text-[var(--text-secondary)]">
-              Trading is funded by your custodial wallet. Available:{" "}
-              <strong className="text-[var(--text-primary)]">{formatCurrency(portfolio?.cash ?? 0)} USDT</strong>
-            </span>
+            <div className="inline-flex rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-rail)] p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setTradeMode("live");
+                  setOrderValidationError(null);
+                  setFeedback(null);
+                }}
+                className={`rounded-[8px] px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  tradeMode === "live"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                Live Wallet
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTradeMode("paper");
+                  setOrderValidationError(null);
+                  setFeedback(null);
+                }}
+                className={`rounded-[8px] px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  tradeMode === "paper"
+                    ? "bg-[var(--warning)]/25 text-[var(--warning)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                Demo Trading ($100k)
+              </button>
+            </div>
+
+            {tradeMode === "paper" ? (
+              <>
+                <span className="sp-pill bg-[var(--warning)]/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--warning)]">
+                  DEMO TRADING
+                </span>
+                <span className="sp-mono text-[var(--text-secondary)]">
+                  Simulated trading with virtual funds (no real money). Virtual Balance:{" "}
+                  <strong className="text-[var(--text-primary)]">{formatCurrency(portfolio?.cash ?? 100000)} USDT</strong>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="sp-pill bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-text)]">
+                  LIVE WALLET
+                </span>
+                <span className="sp-mono text-[var(--text-secondary)]">
+                  Trading is funded by your custodial wallet. Available:{" "}
+                  <strong className="text-[var(--text-primary)]">{formatCurrency(portfolio?.cash ?? 0)} USDT</strong>
+                </span>
+              </>
+            )}
           </div>
-          <Link href="/wallets" className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs">
-            <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-            Deposit / Manage wallet
-          </Link>
+
+          {tradeMode === "paper" ? (
+            <button
+              type="button"
+              onClick={() => setResetOpen(true)}
+              className="sp-btn-secondary inline-flex h-9 items-center gap-1.5 border-[var(--warning)]/40 px-3.5 text-xs text-[var(--warning)] hover:bg-[var(--warning)]/15"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset to $100,000
+            </button>
+          ) : (
+            <Link href="/wallets" className="sp-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs">
+              <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+              Deposit / Manage wallet
+            </Link>
+          )}
         </div>
 
         {feedback && (
@@ -716,7 +801,7 @@ export default function TradingPage() {
                           : "rounded-[12px] bg-[var(--danger)] text-[#1a0b0e] hover:opacity-90"
                       }`}
                     >
-                      {side} {symbol}
+                      {tradeMode === "paper" ? `Demo ${side} ${symbol}` : `${side} ${symbol}`}
                     </button>
                   </div>
                 </div>
@@ -910,16 +995,23 @@ export default function TradingPage() {
       {/* Confirm order modal */}
       <ConfirmDialog
         open={reviewOpen}
-        title="Confirm Order"
-        description="Order funded by your custodial wallet balance and settled internally at live market prices."
-        confirmLabel="Execute Order"
+        title={tradeMode === "paper" ? "Confirm Demo Order" : "Confirm Order"}
+        description={
+          tradeMode === "paper"
+            ? "DEMO TRADING: Simulated order using your $100,000 virtual balance at live market prices. No real funds are used."
+            : "Order funded by your custodial wallet balance and settled internally at live market prices."
+        }
+        confirmLabel={tradeMode === "paper" ? "Execute Demo Order" : "Execute Order"}
         loading={submitting}
         onConfirm={() => void handleConfirmOrder()}
         onCancel={() => setReviewOpen(false)}
       >
         <div className="sp-mono space-y-1 rounded-[12px] bg-[var(--bg-rail)] p-3 text-xs">
           <div>
-            Funding: <strong className="uppercase">Wallet (USDT)</strong>
+            Funding:{" "}
+            <strong className="uppercase">
+              {tradeMode === "paper" ? "DEMO TRADING (Virtual USDT)" : "Wallet (USDT)"}
+            </strong>
           </div>
           <div>
             Asset: <strong>{symbol}/USDT</strong> · Side: <strong className="uppercase">{side}</strong>
@@ -932,6 +1024,17 @@ export default function TradingPage() {
           </div>
         </div>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={resetOpen}
+        title="Reset Demo Trading Account?"
+        description="This cancels all open demo orders, closes demo positions, and resets your virtual balance back to $100,000.00 USDT."
+        confirmLabel="Reset to $100,000"
+        danger
+        loading={resetting}
+        onConfirm={() => void handleResetDemo()}
+        onCancel={() => setResetOpen(false)}
+      />
 
     </AppShell>
   );
