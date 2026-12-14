@@ -3,9 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Code2,
+  Copy,
   Loader2,
   Play,
   RefreshCw,
@@ -22,6 +25,7 @@ import {
   type TestCaseOut,
   type TestRunDetail,
   type TestRunSummary,
+  type TestSourceOut,
 } from "@/modules/admin/api";
 import { ApiError } from "@/lib/api-client";
 import { formatUtcDate } from "@/lib/format";
@@ -63,6 +67,13 @@ export default function AdminTestRunnerPage() {
   const [selectedTest, setSelectedTest] = useState<string>("");
   const [expandedCase, setExpandedCase] = useState<string | null>(null);
   const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
+  const [codeModal, setCodeModal] = useState<{
+    nodeid: string;
+    loading: boolean;
+    data?: TestSourceOut;
+    error?: string;
+  } | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -192,6 +203,32 @@ export default function AdminTestRunnerPage() {
     }
   };
 
+  const viewCode = async (nodeid: string) => {
+    setCopiedCode(false);
+    setCodeModal({ nodeid, loading: true });
+    try {
+      const data = await adminApi.testSource(nodeid);
+      setCodeModal({ nodeid, loading: false, data });
+    } catch (err) {
+      setCodeModal({
+        nodeid,
+        loading: false,
+        error: err instanceof ApiError ? err.message : "Unable to load test source code.",
+      });
+    }
+  };
+
+  const copySourceCode = async () => {
+    if (!codeModal?.data?.code) return;
+    try {
+      await navigator.clipboard.writeText(codeModal.data.code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const uncovered = catalog?.feature_mapping.filter((f) => !f.covered) ?? [];
 
   const renderCaseDetails = (c: TestCaseOut) => {
@@ -206,18 +243,31 @@ export default function AdminTestRunnerPage() {
             Tool: <strong className="text-[var(--text-primary)]">{(c.tool ?? detectTool(c.nodeid)).toUpperCase()}</strong>
             {" · "}Duration: <strong className="text-[var(--text-primary)]">{c.duration_ms}ms</strong>
           </span>
-          <button
-            type="button"
-            disabled={starting || isRunning}
-            onClick={(e) => {
-              e.stopPropagation();
-              void trigger("test", c.nodeid);
-            }}
-            className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-[11px] disabled:opacity-50"
-          >
-            <Play className="h-3 w-3" />
-            Re-run Case
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void viewCode(c.nodeid);
+              }}
+              className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-[11px]"
+            >
+              <Code2 className="h-3 w-3" />
+              View Code
+            </button>
+            <button
+              type="button"
+              disabled={starting || isRunning}
+              onClick={(e) => {
+                e.stopPropagation();
+                void trigger("test", c.nodeid);
+              }}
+              className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-[11px] disabled:opacity-50"
+            >
+              <Play className="h-3 w-3" />
+              Re-run Case
+            </button>
+          </div>
         </div>
 
         {(c.output || c.error) && (
@@ -452,15 +502,25 @@ export default function AdminTestRunnerPage() {
                         {item.module}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={starting || isRunning}
-                      onClick={() => void trigger("test", item.nodeid)}
-                      className="sp-btn-secondary inline-flex h-7 shrink-0 items-center gap-1 px-2.5 text-[11px] disabled:opacity-50"
-                    >
-                      <Play className="h-3 w-3" />
-                      Run
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void viewCode(item.nodeid)}
+                        className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-[11px]"
+                      >
+                        <Code2 className="h-3 w-3" />
+                        Code
+                      </button>
+                      <button
+                        type="button"
+                        disabled={starting || isRunning}
+                        onClick={() => void trigger("test", item.nodeid)}
+                        className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-[11px] disabled:opacity-50"
+                      >
+                        <Play className="h-3 w-3" />
+                        Run
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
@@ -701,6 +761,76 @@ export default function AdminTestRunnerPage() {
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={zoomImage.src} alt={zoomImage.title} className="max-h-[78vh] w-auto rounded-[8px]" />
+          </div>
+        </div>
+      )}
+
+      {codeModal && (
+        <div
+          onClick={() => setCodeModal(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Badge tone="info">{(codeModal.data?.tool ?? detectTool(codeModal.nodeid)).toUpperCase()}</Badge>
+                  <span className="sp-mono truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {codeModal.data?.file_path ?? codeModal.nodeid}
+                  </span>
+                  {codeModal.data && (
+                    <span className="sp-mono text-[11px] text-[var(--text-muted)]">
+                      L{codeModal.data.start_line}-L{codeModal.data.end_line}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {codeModal.data && (
+                  <button
+                    type="button"
+                    onClick={() => void copySourceCode()}
+                    className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-xs"
+                  >
+                    {copiedCode ? <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedCode ? "Copied" : "Copy"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCodeModal(null)}
+                  className="sp-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-xs"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Close
+                </button>
+              </div>
+            </div>
+            {codeModal.loading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-xs text-[var(--text-muted)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-text)]" /> Loading source code...
+              </div>
+            ) : codeModal.error ? (
+              <div className="rounded-[12px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]">
+                {codeModal.error}
+              </div>
+            ) : (
+              <div className="overflow-auto rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                <pre className="sp-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {codeModal.data?.code.split("\n").map((line, i) => (
+                    <div key={i} className="flex">
+                      <span className="mr-4 inline-block w-10 select-none text-right text-[var(--text-muted)]/60">
+                        {(codeModal.data?.start_line ?? 1) + i}
+                      </span>
+                      <span className="whitespace-pre">{line}</span>
+                    </div>
+                  ))}
+                </pre>
+              </div>
+            )}
           </div>
         </div>
       )}

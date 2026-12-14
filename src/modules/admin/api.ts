@@ -221,6 +221,16 @@ export interface TestCaseOut {
   screenshot_mime?: string | null;
 }
 
+export interface TestSourceOut {
+  nodeid: string;
+  tool: string;
+  file_path: string;
+  language: string;
+  start_line: number;
+  end_line: number;
+  code: string;
+}
+
 export interface TestRunSummary {
   id: string;
   scope: "full" | "module" | "test";
@@ -352,6 +362,8 @@ export const adminApi = {
   runSweep: () => apiClient.post<Record<string, number | string>>("/wallets/admin/sweep"),
   testsCatalog: (refresh = false) =>
     apiClient.get<TestCatalogOut>(`/admin/tests/catalog?refresh=${refresh ? "true" : "false"}`),
+  testSource: (nodeid: string) =>
+    apiClient.get<TestSourceOut>(`/admin/tests/source?nodeid=${encodeURIComponent(nodeid)}`),
   runTests: (payload: { scope: "full" | "module" | "test"; target?: string | null }) =>
     apiClient.post<TestRunDetail>("/admin/tests/run", payload),
   testRuns: (limit = 25) => apiClient.get<TestRunSummary[]>(`/admin/tests/runs?limit=${limit}`),
